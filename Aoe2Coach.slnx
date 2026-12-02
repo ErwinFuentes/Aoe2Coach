@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Aoe2Coach.Api/Aoe2Coach.Api.csproj" />
+    <Project Path="src/Aoe2Coach.Core/Aoe2Coach.Core.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,43 @@
+@api = http://localhost:5194
+
+### Health (also checks the database connection)
+GET {{api}}/health
+
+### ---- Stats ----
+GET {{api}}/api/stats/overview
+
+###
+GET {{api}}/api/stats/civ-winrates
+
+###
+GET {{api}}/api/stats/civ-winrates?mapId=1&playerId=1
+
+### ---- Matches ----
+GET {{api}}/api/matches?take=5
+
+###
+GET {{api}}/api/matches/1
+
+### 404
+GET {{api}}/api/matches/99999
+
+### 400 (take must be 1-100)
+GET {{api}}/api/matches?take=500
+
+### ---- Players ----
+GET {{api}}/api/players
+
+###
+GET {{api}}/api/players/1
+
+###
+GET {{api}}/api/players/1/matches?take=5
+
+###
+GET {{api}}/api/players/1/civ-stats
+
+### ---- Catalog ----
+GET {{api}}/api/civilizations
+
+###
+GET {{api}}/api/maps

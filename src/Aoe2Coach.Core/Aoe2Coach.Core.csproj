@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core = entities, business rules (managers) and ports. No EF Core, no ASP.NET. -->
+
+</Project>

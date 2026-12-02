@@ -1,0 +1,70 @@
+using Aoe2Coach.Api.Adapters.Driven;
+using Aoe2Coach.Api.DataAccess;
+using Aoe2Coach.Api.DataAccess.Runners;
+using Aoe2Coach.Api.DataAccess.Seeding;
+using Aoe2Coach.Api.Endpoints.Catalog;
+using Aoe2Coach.Api.Endpoints.Matches;
+using Aoe2Coach.Api.Endpoints.Players;
+using Aoe2Coach.Api.Endpoints.Stats;
+using Aoe2Coach.Core.Managers;
+using Aoe2Coach.Core.Ports.Driven;
+using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("Aoe2Coach")
+    ?? throw new InvalidOperationException("Connection string 'Aoe2Coach' is missing.");
+
+// ---- Data access ----
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
+
+// ---- Driven adapters (ports implemented with EF Core) ----
+builder.Services.AddScoped<IStatsQueries, StatsQueries>();
+builder.Services.AddScoped<IMatchStore, MatchStore>();
+builder.Services.AddScoped<IPlayerStore, PlayerStore>();
+builder.Services.AddScoped<ICatalogStore, CatalogStore>();
+
+// ---- Core managers (business rules) ----
+builder.Services.AddScoped<IStatsManager, StatsManager>();
+builder.Services.AddScoped<IMatchManager, MatchManager>();
+builder.Services.AddScoped<IPlayerManager, PlayerManager>();
+builder.Services.AddScoped<ICatalogManager, CatalogManager>();
+
+// ---- HTTP ----
+builder.Services.AddValidation();      // validates [AsParameters] records with DataAnnotations -> 400
+builder.Services.AddProblemDetails();  // consistent error bodies (RFC 9457)
+builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins("http://localhost:5173") // Vite dev server
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+
+var app = builder.Build();
+
+// ---- Database: apply SQL scripts, then (dev only) sample data ----
+DbUpRunner.UpdateDatabase(connectionString, createDatabaseIfMissing: app.Environment.IsDevelopment(), app.Logger);
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    await SampleDataSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), app.Logger);
+
+    app.MapOpenApi();
+    app.MapScalarApiReference(); // interactive API docs at /scalar
+    app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
+}
+
+app.UseExceptionHandler();
+app.UseCors();
+
+app.MapHealthChecks("/health");
+
+// ---- Endpoints, grouped by feature ----
+app.AddStatsEndpoints();
+app.AddMatchesEndpoints();
+app.AddPlayersEndpoints();
+app.AddCatalogEndpoints();
+
+app.Run();
