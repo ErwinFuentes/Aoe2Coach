@@ -25,7 +25,8 @@ public static class DtoMappings
         winRate.Specialty,
         winRate.Games,
         winRate.Wins,
-        WinRate: Math.Round(winRate.WinRate, 1));
+        WinRate: Math.Round(winRate.WinRate, 1),
+        LowSample: winRate.IsLowSample);
 
     // ---- Matches ----
 
@@ -33,7 +34,7 @@ public static class DtoMappings
         match.Id,
         match.PlayedAtUtc,
         match.Map.Name,
-        DurationMinutes: match.DurationSeconds / 60,
+        DurationMinutes: (int)Math.Round(match.DurationSeconds / 60.0), // 14:59 -> 15, not 14
         Players: match.Players
             .OrderBy(mp => mp.Team)
             .Select(mp => mp.ToDto())
@@ -57,4 +58,19 @@ public static class DtoMappings
 
     public static MapDto ToDto(this GameMap map) =>
         new(map.Id, map.Name);
+
+    // ---- Replays ----
+
+    public static ReplayCheckDto ToDto(this ReplayCheck check) => new(
+        check.Accepted,
+        check.Problems.ToList(),
+        check.VsAi,
+        check.Replay.GameBuild,
+        check.Replay.SaveVersion,
+        check.Replay.Map,
+        DurationMinutes: check.Replay.DurationSeconds is { } seconds ? (int)Math.Round(seconds / 60.0) : null,
+        check.Replay.Players.Select(p => p.ToDto()).ToList());
+
+    public static ReplayPlayerDto ToDto(this ReplayPlayer player) =>
+        new(player.Number, player.Name, player.Civilization, player.IsAi, player.ProfileId, player.Won);
 }

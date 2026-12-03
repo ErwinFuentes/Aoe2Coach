@@ -1,0 +1,7 @@
+# Replay parser for the .NET API (PythonReplayParser). Install into tools/replay-parser/.venv:
+#   python -m venv .venv
+#   .venv/Scripts/python -m pip install -r requirements.txt
+# mgz from PyPI (1.8.51) only reads replays up to save 66.6 (Dec 2025). The fork below adds save 67.2 and 68.x
+# (pure parsing changes, reviewed 2026-12-03): https://github.com/denniske/aoc-mgz/compare/master...e626ed7b
+# Pinned to a full commit hash so the code can't change under us. Go back to PyPI when upstream catches up.
+mgz @ git+https://github.com/denniske/aoc-mgz.git@e626ed7b26a2f0740d9a241d752c7aa831b3eb07

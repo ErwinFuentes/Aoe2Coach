@@ -22,7 +22,8 @@ public static class SampleDataSeeder
 
     public static async Task SeedAsync(AppDbContext db, ILogger logger, CancellationToken cancellationToken = default)
     {
-        if (await db.Matches.AnyAsync(cancellationToken)) return; // already seeded
+        // Players are checked too: inserting them again would break UQ_Players_ProfileId.
+        if (await db.Matches.AnyAsync(cancellationToken) || await db.Players.AnyAsync(cancellationToken)) return;
 
         var civilizations = await db.Civilizations.OrderBy(c => c.Id).ToListAsync(cancellationToken);
         var maps = await db.Maps.OrderBy(m => m.Id).ToListAsync(cancellationToken);
@@ -46,7 +47,8 @@ public static class SampleDataSeeder
         var civStrength = civilizations.ToDictionary(c => c.Id, _ => random.NextDouble() * 0.16 - 0.08);
 
         var matches = new List<Match>();
-        var start = DateTime.UtcNow.Date.AddDays(-90);
+        // A fixed start date (not UtcNow) so the dates are also identical on every reset.
+        var start = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
 
         for (var i = 0; i < 1500; i++)
         {

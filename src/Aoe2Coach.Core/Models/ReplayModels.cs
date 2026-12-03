@@ -1,0 +1,34 @@
+namespace Aoe2Coach.Core.Models;
+
+/// <summary>One player as read from a replay file.</summary>
+/// <param name="Won">Null when the replay does not record the result (e.g. the game was left early).</param>
+public sealed record ReplayPlayer(int Number, string Name, string Civilization, bool IsAi, long? ProfileId, bool? Won);
+
+/// <summary>
+/// What the replay parser could read. When <see cref="Parsed"/> is false only the version fields
+/// (if the header start was readable), <see cref="Error"/> and <see cref="IsCampaign"/> are set.
+/// </summary>
+/// <param name="IsCampaign">The replay is a campaign mission: not a random-map game, so never coached.</param>
+public sealed record ReplayParseResult(
+    bool Parsed,
+    string? Error,
+    int? GameBuild,
+    double? SaveVersion,
+    string? Map,
+    int? DurationSeconds,
+    IReadOnlyList<ReplayPlayer> Players,
+    bool IsCampaign = false)
+{
+    public static ReplayParseResult Failed(string error, int? gameBuild = null, double? saveVersion = null, bool isCampaign = false) =>
+        new(Parsed: false, error, gameBuild, saveVersion, Map: null, DurationSeconds: null, Players: [], isCampaign);
+}
+
+/// <summary>Result of checking a replay before analysing it (US-16).</summary>
+/// <param name="Problems">Why the replay is rejected, written for the player. Empty = accepted.</param>
+public sealed record ReplayCheck(ReplayParseResult Replay, IReadOnlyList<string> Problems)
+{
+    public bool Accepted => Problems.Count == 0;
+
+    /// <summary>True when the opponent is the computer: win/loss then means "beat the AI".</summary>
+    public bool VsAi => Accepted && Replay.Players.Any(p => p.IsAi);
+}

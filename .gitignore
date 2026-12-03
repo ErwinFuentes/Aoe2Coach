@@ -481,6 +481,13 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
+# Claude Code: personal permission approvals (the shared ones live in .claude/settings.json)
+.claude/settings.local.json
+
+# Python (replay parser)
+.venv/
+__pycache__/
+
 # Frontend
 web/node_modules/
 web/dist/

@@ -90,8 +90,20 @@ button.link { background: none; border: none; color: var(--accent); cursor: poin
 .chart-bar { position: absolute; top: 0; bottom: 0; }
 .chart-bar.pos { background: var(--pos); border-radius: 0 4px 4px 0; }
 .chart-bar.neg { background: var(--neg); border-radius: 4px 0 0 4px; }
+/* Too few games: drawn faded, so a lucky 100% does not look like a real result. */
+.chart-row.low-sample .chart-bar { opacity: 0.35; }
+.chart-row.low-sample .chart-label,
+.chart-row.low-sample .chart-value,
+tr.low-sample td { color: var(--muted); }
 .axis-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
 .chart-tooltip { margin-top: 10px; min-height: 22px; font-size: 13px; }
+
+/* ---- replay check ---- */
+.upload { display: block; margin: 12px 0; }
+.upload input { font: inherit; color: var(--ink-2); }
+.replay-result { display: grid; gap: 8px; margin-top: 4px; }
+.replay-result .ok { color: var(--pos); font-weight: 600; }
+code { font-size: 0.9em; }
 
 /* ---- tables ---- */
 .table-wrap { overflow-x: auto; }
