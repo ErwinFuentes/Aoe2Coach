@@ -116,16 +116,20 @@ sqlcmd -S localhost -E -C -Q "ALTER DATABASE Aoe2Coach SET SINGLE_USER WITH ROLL
 
 ## Roadmap (practice ideas)
 
-1. **Real data:** a `Worker Service` that imports matches from a community AoE2 API
-   (rate limiting, retries with Polly, idempotent upserts on `ExternalMatchId`).
-   Static civ/unit data from the SiegeEngineers `aoe2techtree` JSON.
+1. **Real data:** a `Worker Service` that watches the AoE2 DE `savegame` folder and imports your own
+   `.aoe2record` replays (parsed by a small Python script using `mgz`, called as a process).
+   Idempotent on the file hash / `ExternalMatchId`. EF adapters move to a new `Aoe2Coach.Infrastructure`
+   project so the API and the Worker can share them.
 2. **Testing:** xUnit + Testcontainers (a real SQL Server in Docker) for integration tests.
 3. **Analytics in SQL:** views and stored procedures, Elo history, matchup matrix (civ vs. civ),
    indexes, and reading execution plans.
-4. **AI coach:** an `IAiCoach` abstraction calling an LLM.
-   - Natural-language questions → tool calls to the existing endpoints
-   - "Analyze my last 20 games" summaries
-   - RAG over patch notes using the SQL Server 2025 `VECTOR` type
+4. **Coach (no LLM):** an `ICoach` port with a `TemplateCoach` adapter.
+   - Metrics per game (age-up times, idle Town Center, research timings, APM, unit mix)
+   - Detectors (one class per rule) → findings with timestamps, compared against benchmarks
+   - Hand-written advice templates; top 3 focus points per game
+   - ML.NET: win/loss model with feature importance (what costs *you* games) and k-means openings,
+     measured against plain win-vs-loss averages as the baseline
+   - Optional later: an LLM adapter behind the same port, only if free-form chat is missed
 5. **Docker:** Dockerfiles for the API and web, plus `docker-compose` with SQL Server.
 6. **Terraform:**
    - Local stack first, with the `kreuzwerker/docker` provider (free)

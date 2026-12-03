@@ -7,10 +7,14 @@ doing things by hand over "magic" libraries. Human docs: `README.md` (structure,
 ## Commands
 ```powershell
 dotnet build                                                     # warnings are errors
+dotnet test                                                      # Core unit tests (hand-written fakes, no mocks)
 dotnet run --project src/Aoe2Coach.Api --launch-profile http     # API → http://localhost:5194/scalar
 cd web; npm run dev                                              # UI  → http://localhost:5173 (proxies /api)
 ```
 - Stop the running API before `dotnet build`, or the DLLs are locked.
+- Replay parser (needed by `POST /api/replays/check`), once per machine:
+  `cd tools/replay-parser; python -m venv .venv; .venv/Scripts/python -m pip install -r requirements.txt`.
+  The API runs `parse_replay.py` as a process per upload (settings: `ReplayParser` in appsettings.json).
 - Reset the database: drop `Aoe2Coach` on `localhost` (sqlcmd -E -C). The next API start recreates it,
   runs the scripts and seeds sample data.
 
@@ -52,10 +56,23 @@ cd web; npm run dev                                              # UI  → http:
 - EF Core must stay on **10.x** (11.x requires net11).
 - `nuget.config` clears sources because the machine has an extra global "github" source (NU1507).
 
-## Status / next ideas (last updated 2026-11-26)
+## Status / next ideas (last updated 2026-12-03)
 Done: MVP skeleton, refactor to Core + Api, IResult endpoints, all endpoints verified (200/404/400),
 frontend working against the refactored API.
-- Git: repo initialised, **no commits yet** (commit only when the user asks).
+- Git: first commit `[001]` exists; the Phase 0 work below is **uncommitted** (commit only when the user asks).
+- Phase 0 done (2026-12-02): `.claude/settings.json`, UTC `DateTime` converter, low-sample civs ranked last
+  (`CivWinRate.IsLowSample`, < 10 games), React fetch race fixed (AbortController), seeder fixes,
+  `tests/Aoe2Coach.Core.Tests` (12 passing).
+- Phase 1 parser (done 2026-12-03): `tools/replay-parser/requirements.txt` pins the fork
+  `denniske/aoc-mgz` @ `e626ed7b26a2…` (user approved; diff reviewed: parsing only). PyPI mgz 1.8.51 stops at
+  save 66.6. Result on the user's 140 replays: 29/29 random-map games read (saves 66.6-68.9, 13 are 1v1);
+  the rest are campaign missions, flagged by `parse_replay.py` (`"campaign": true`) except ~7. Reinstalling
+  over PyPI mgz needs `pip install --force-reinstall --no-deps -r requirements.txt` (same version number).
+  Spike scripts: `tools/replay-spike/`. The user is **Niwer** (profile 2306987, confirmed).
+- Phase 2 started (2026-12-03): replay upload + check (US-16). `IReplayParser` port, `ReplayManager.Check`
+  rules (1v1, a human, readable version, campaign) + 10 tests, `PythonReplayParser` adapter (process per file, JSON on
+  stdout, timeout), `POST /api/replays/check`, React `ReplayCheckCard`. Nothing is stored yet: next is
+  DbUp `0003_replays.sql` + storing accepted replays (US-02).
 - Study guide for the user: `C:\Work\FAE\Repos\study\claude-ai-study-guide.md` (section 17 = learning
   path tied to this project).
 
@@ -64,5 +81,10 @@ Pending offers (the user hasn't decided yet, so ask before starting):
 2. Project skills: `verify-api` (build → run → hit endpoints) and `new-endpoint` (scaffold per conventions).
 3. Exercise: `GET /api/civilizations/{id}/matchups` (civ vs civ win rates). Suggested first coding task.
 
-Later (see README roadmap): ProblemDetails body on 404, tests (xUnit + Testcontainers), real-data
-ingestion worker, AI coach, Docker, Terraform, CI/CD.
+Later (see README roadmap): ProblemDetails body on 404, tests (xUnit + Testcontainers), replay
+ingestion worker (user's own `.aoe2record` files, Python `mgz` parser), coach built from detectors +
+templates + ML.NET (**decided: no LLM in the plan**; optional adapter later), Docker, Terraform, CI/CD.
+Strategy page: https://claude.ai/artifact/3XTbMbHGudutP5c9yCKaAF
+Product plan (user stories US-01..18, estimates, roadmap, architecture, scalability): https://claude.ai/artifact/CJqiiUBsmq8YA36Q2HYJFv
+**Project journal (update at the end of every working day)**: https://claude.ai/artifact/CFY2CwEenv9fjDaJoxdMZo
+— add a row at the top of the Daily log table, update the Phase tracker status dropdowns, Decisions and Open questions.

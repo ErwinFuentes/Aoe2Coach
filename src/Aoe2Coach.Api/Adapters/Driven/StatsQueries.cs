@@ -5,11 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aoe2Coach.Api.Adapters.Driven;
 
-/// <summary>EF Core implementation of the analytics port. Each method is one SQL query.</summary>
+/// <summary>EF Core implementation of the analytics port.</summary>
 public class StatsQueries(AppDbContext db) : IStatsQueries
 {
     public async Task<Overview> GetOverviewAsync(CancellationToken cancellationToken)
     {
+        // Five small queries, one after another (a DbContext can't run two at once).
+        // Fine for a dashboard; could become a single SELECT with subqueries if it ever matters.
         var matches = await db.Matches.CountAsync(cancellationToken);
         var players = await db.Players.CountAsync(cancellationToken);
         var civilizations = await db.Civilizations.CountAsync(cancellationToken);
@@ -26,7 +28,7 @@ public class StatsQueries(AppDbContext db) : IStatsQueries
         if (filter.MapId is not null) query = query.Where(mp => mp.Match.MapId == filter.MapId);
         if (filter.PlayerId is not null) query = query.Where(mp => mp.PlayerId == filter.PlayerId);
 
-        // Translated into a single GROUP BY in SQL Server (see the logged SQL in the console).
+        // One query: translated into a single GROUP BY in SQL Server (see the logged SQL in the console).
         return await query
             .GroupBy(mp => new { mp.CivilizationId, mp.Civilization.Name, mp.Civilization.Specialty })
             .Select(g => new CivWinRate(

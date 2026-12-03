@@ -7,7 +7,7 @@ public interface IStatsManager
 {
     Task<Overview> GetOverviewAsync(CancellationToken cancellationToken);
 
-    /// <summary>Win rate per civilization, best first.</summary>
+    /// <summary>Win rate per civilization, best first; civs with too few games go last.</summary>
     Task<IReadOnlyList<CivWinRate>> GetCivWinRatesAsync(StatsFilter filter, CancellationToken cancellationToken);
 }
 
@@ -20,9 +20,13 @@ public class StatsManager(IStatsQueries statsQueries) : IStatsManager
     {
         var winRates = await statsQueries.GetCivWinRatesAsync(filter, cancellationToken);
 
-        // Business rule: best civ first; ties broken by sample size (more games = more reliable).
+        // Business rules:
+        // 1. Civs with too few games go last, otherwise "1 game, 1 win = 100%" tops the list.
+        // 2. Within each group, best win rate first.
+        // 3. Ties broken by sample size (more games = more reliable).
         return winRates
-            .OrderByDescending(w => w.WinRate)
+            .OrderBy(w => w.IsLowSample)
+            .ThenByDescending(w => w.WinRate)
             .ThenByDescending(w => w.Games)
             .ToList();
     }

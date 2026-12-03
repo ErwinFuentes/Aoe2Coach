@@ -5,6 +5,7 @@ using Aoe2Coach.Api.DataAccess.Seeding;
 using Aoe2Coach.Api.Endpoints.Catalog;
 using Aoe2Coach.Api.Endpoints.Matches;
 using Aoe2Coach.Api.Endpoints.Players;
+using Aoe2Coach.Api.Endpoints.Replays;
 using Aoe2Coach.Api.Endpoints.Stats;
 using Aoe2Coach.Core.Managers;
 using Aoe2Coach.Core.Ports.Driven;
@@ -25,11 +26,24 @@ builder.Services.AddScoped<IMatchStore, MatchStore>();
 builder.Services.AddScoped<IPlayerStore, PlayerStore>();
 builder.Services.AddScoped<ICatalogStore, CatalogStore>();
 
+// ---- Replay parser (Python mgz, run as a process) ----
+builder.Services.AddOptions<ReplayParserOptions>()
+    .Bind(builder.Configuration.GetSection(ReplayParserOptions.Section))
+    .PostConfigure(o =>
+    {
+        // Settings hold paths relative to the project folder; the process needs absolute ones.
+        var root = builder.Environment.ContentRootPath;
+        o.PythonPath = Path.GetFullPath(o.PythonPath, root);
+        o.ScriptPath = Path.GetFullPath(o.ScriptPath, root);
+    });
+builder.Services.AddSingleton<IReplayParser, PythonReplayParser>();
+
 // ---- Core managers (business rules) ----
 builder.Services.AddScoped<IStatsManager, StatsManager>();
 builder.Services.AddScoped<IMatchManager, MatchManager>();
 builder.Services.AddScoped<IPlayerManager, PlayerManager>();
 builder.Services.AddScoped<ICatalogManager, CatalogManager>();
+builder.Services.AddScoped<IReplayManager, ReplayManager>();
 
 // ---- HTTP ----
 builder.Services.AddValidation();      // validates [AsParameters] records with DataAnnotations -> 400
@@ -42,6 +56,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()));
 
 var app = builder.Build();
+
+// First middleware, so it catches exceptions from everything after it (returns a ProblemDetails 500).
+app.UseExceptionHandler();
 
 // ---- Database: apply SQL scripts, then (dev only) sample data ----
 DbUpRunner.UpdateDatabase(connectionString, createDatabaseIfMissing: app.Environment.IsDevelopment(), app.Logger);
@@ -56,7 +73,6 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
 }
 
-app.UseExceptionHandler();
 app.UseCors();
 
 app.MapHealthChecks("/health");
@@ -66,5 +82,6 @@ app.AddStatsEndpoints();
 app.AddMatchesEndpoints();
 app.AddPlayersEndpoints();
 app.AddCatalogEndpoints();
+app.AddReplaysEndpoints();
 
 app.Run();

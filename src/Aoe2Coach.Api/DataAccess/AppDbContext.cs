@@ -20,7 +20,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         builder.Entity<Civilization>().ToTable("Civilizations");
         builder.Entity<GameMap>().ToTable("Maps");
         builder.Entity<Player>().ToTable("Players");
-        builder.Entity<Match>().ToTable("Matches");
+        builder.Entity<Match>(entity =>
+        {
+            entity.ToTable("Matches");
+
+            // DATETIME2 stores no time zone, so EF reads it back as DateTimeKind.Unspecified and the
+            // JSON has no "Z" (the browser then treats it as local time). Every value we store is UTC,
+            // so mark it as UTC when reading. When writing, a local time is converted first, so it can't be
+            // stored as if it were UTC (hours off).
+            entity.Property(m => m.PlayedAtUtc)
+                .HasConversion(
+                    v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v,
+                    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        });
 
         builder.Entity<MatchPlayer>(entity =>
         {

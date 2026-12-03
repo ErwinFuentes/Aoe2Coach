@@ -31,7 +31,7 @@ export function CivWinRateChart({ rows }: { rows: CivWinRate[] }) {
         return (
           <div
             key={r.civilizationId}
-            className={`chart-row${hover?.civilizationId === r.civilizationId ? ' is-hover' : ''}`}
+            className={`chart-row${hover?.civilizationId === r.civilizationId ? ' is-hover' : ''}${r.lowSample ? ' low-sample' : ''}`}
             onMouseEnter={() => setHover(r)}
           >
             <span className="chart-label">{r.civilization}</span>
@@ -52,6 +52,7 @@ export function CivWinRateChart({ rows }: { rows: CivWinRate[] }) {
           <>
             <strong>{hover.civilization}</strong> <span className="muted">({hover.specialty})</span>
             {' · '}{hover.wins} wins / {hover.games} games · <strong>{hover.winRate.toFixed(1)}%</strong>
+            {hover.lowSample && <span className="muted"> · too few games to trust</span>}
           </>
         ) : (
           <span className="muted">Hover a bar for details</span>
