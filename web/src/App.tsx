@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, describeError, type CivWinRate, type Match, type NamedItem, type Overview, type PlayerSummary } from './api'
 import { CivWinRateChart } from './CivWinRateChart'
-import { ReplayCheckCard } from './ReplayCheckCard'
+import { MyGames } from './MyGames'
 
 export default function App() {
   const [overview, setOverview] = useState<Overview>()
@@ -43,14 +43,14 @@ export default function App() {
     <main>
       <header>
         <h1>AoE2 Coach</h1>
-        <p className="muted">Check your replays · the charts below still use sample data</p>
+        <p className="muted">Your games from your own replays · the charts below still use sample data</p>
       </header>
 
       {[...new Set([refError, error].filter(Boolean))].map(message => (
         <div key={message} className="error" role="alert">⚠ {message}</div>
       ))}
 
-      <ReplayCheckCard />
+      <MyGames />
 
       {overview && (
         <section className="tiles">

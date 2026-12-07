@@ -92,6 +92,10 @@ You can also call the endpoints from VS / VS Code / Rider with `src/Aoe2Coach.Ap
 | GET | `/api/players/{id}/matches?take=` | Latest matches of a player |
 | GET | `/api/players/{id}/civ-stats?mapId=` | Win rate per civ for a player |
 | GET | `/api/civilizations`, `/api/maps` | Reference data |
+| POST | `/api/replays` | Upload a `.aoe2record` (multipart, field `file`): 201 imported, 200 already imported, 422 rejected (kept in the import log), 400 bad upload |
+| GET | `/api/replays?take=` | Your games and rejected uploads, newest game first (`take` 1-200, default 50) |
+| GET | `/api/replays/{id}` | One uploaded replay (404 if missing) |
+| POST | `/api/replays/check` | Check a replay without storing it |
 
 ### Database changes (DbUp)
 

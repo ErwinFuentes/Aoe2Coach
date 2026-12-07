@@ -136,12 +136,14 @@ public sealed class PythonReplayParser(IOptions<ReplayParserOptions> options, IL
     // The JSON contract of parse_replay.py. Kept private: only this adapter knows about it.
     private sealed record ParserOutput(
         bool Ok, string? Error, int? GameBuild, double? SaveVersion,
-        string? Map, int? DurationSeconds, List<ParserPlayer>? Players, bool Campaign)
+        string? Map, int? DurationSeconds, List<ParserPlayer>? Players, bool Campaign,
+        DateTime? PlayedAtUtc, string? GameId, bool? Rated)
     {
         public ReplayParseResult ToResult() => Ok
             ? new ReplayParseResult(
                 Parsed: true, Error: null, GameBuild, SaveVersion, Map, DurationSeconds,
-                (Players ?? []).Select(p => new ReplayPlayer(p.Number, p.Name, p.Civilization, p.IsAi, p.ProfileId, p.Won)).ToList())
+                (Players ?? []).Select(p => new ReplayPlayer(p.Number, p.Name, p.Civilization, p.IsAi, p.ProfileId, p.Won)).ToList(),
+                PlayedAtUtc: PlayedAtUtc, GameId: GameId, Rated: Rated)
             : ReplayParseResult.Failed(Error ?? "Unknown error.", GameBuild, SaveVersion, Campaign);
     }
 

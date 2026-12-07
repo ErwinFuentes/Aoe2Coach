@@ -73,4 +73,25 @@ public static class DtoMappings
 
     public static ReplayPlayerDto ToDto(this ReplayPlayer player) =>
         new(player.Number, player.Name, player.Civilization, player.IsAi, player.ProfileId, player.Won);
+
+    public static ReplayImportDto ToDto(this ReplayImport import) =>
+        new(import.Outcome.ToString(), import.Replay.ToDto());
+
+    public static ReplayDto ToDto(this Replay replay) => new(
+        replay.Id,
+        replay.FileName,
+        replay.UploadedAtUtc,
+        replay.Status.ToString(),
+        Problems: replay.Problems?.Split('\n').ToList() ?? [],
+        replay.GameBuild,
+        SaveVersion: (double?)replay.SaveVersion, // 68.9, not the column's 68.90
+        replay.PlayedAtUtc,
+        replay.Map,
+        DurationMinutes: replay.DurationSeconds is { } seconds ? (int)Math.Round(seconds / 60.0) : null,
+        replay.Rated,
+        replay.VsAi,
+        replay.Participants
+            .OrderBy(p => p.Number)
+            .Select(p => new ReplayPlayerDto(p.Number, p.Name, p.Civilization, p.IsAi, p.ProfileId, p.Won))
+            .ToList());
 }

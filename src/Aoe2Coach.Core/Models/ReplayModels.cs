@@ -9,6 +9,9 @@ public sealed record ReplayPlayer(int Number, string Name, string Civilization, 
 /// (if the header start was readable), <see cref="Error"/> and <see cref="IsCampaign"/> are set.
 /// </summary>
 /// <param name="IsCampaign">The replay is a campaign mission: not a random-map game, so never coached.</param>
+/// <param name="PlayedAtUtc">When the game started.</param>
+/// <param name="GameId">The game's GUID: the same for every player's recording of one game.</param>
+/// <param name="Rated">A ranked (ladder) game.</param>
 public sealed record ReplayParseResult(
     bool Parsed,
     string? Error,
@@ -17,7 +20,10 @@ public sealed record ReplayParseResult(
     string? Map,
     int? DurationSeconds,
     IReadOnlyList<ReplayPlayer> Players,
-    bool IsCampaign = false)
+    bool IsCampaign = false,
+    DateTime? PlayedAtUtc = null,
+    string? GameId = null,
+    bool? Rated = null)
 {
     public static ReplayParseResult Failed(string error, int? gameBuild = null, double? saveVersion = null, bool isCampaign = false) =>
         new(Parsed: false, error, gameBuild, saveVersion, Map: null, DurationSeconds: null, Players: [], isCampaign);
@@ -32,3 +38,18 @@ public sealed record ReplayCheck(ReplayParseResult Replay, IReadOnlyList<string>
     /// <summary>True when the opponent is the computer: win/loss then means "beat the AI".</summary>
     public bool VsAi => Accepted && Replay.Players.Any(p => p.IsAi);
 }
+
+public enum ReplayImportOutcome
+{
+    /// <summary>New, accepted and stored.</summary>
+    Imported,
+
+    /// <summary>The same file was imported before; nothing changed.</summary>
+    AlreadyImported,
+
+    /// <summary>Not a game the coach analyses. Kept in the import log with the reasons (US-03).</summary>
+    Rejected,
+}
+
+/// <summary>Result of uploading a replay (US-02): what happened, and the stored row.</summary>
+public sealed record ReplayImport(ReplayImportOutcome Outcome, Entities.Replay Replay);

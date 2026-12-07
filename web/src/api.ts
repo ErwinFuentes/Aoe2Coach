@@ -56,17 +56,29 @@ export interface ReplayPlayer {
   won: boolean | null
 }
 
-/** Answer of POST /api/replays/check. A rejected replay still comes back as 200. */
-export interface ReplayCheck {
-  accepted: boolean
-  /** Why the replay was rejected, written for the player. Empty when accepted. */
+/** A stored replay: one of your games, or a rejected upload from the import log. */
+export interface Replay {
+  id: number
+  fileName: string
+  uploadedAtUtc: string
+  status: 'Imported' | 'Rejected'
+  /** Why it was rejected, written for the player. Empty when imported. */
   problems: string[]
-  vsAi: boolean
   gameBuild: number | null
   saveVersion: number | null
+  playedAtUtc: string | null
   map: string | null
   durationMinutes: number | null
+  /** A ranked (ladder) game. */
+  rated: boolean | null
+  vsAi: boolean
   players: ReplayPlayer[]
+}
+
+/** Answer of POST /api/replays: 201 Imported, 200 AlreadyImported, 422 Rejected. */
+export interface ReplayImport {
+  outcome: 'Imported' | 'AlreadyImported' | 'Rejected'
+  replay: Replay
 }
 
 /** An HTTP error from the API. `status` lets the UI tell "API down" (5xx) from "bad request" (4xx). */
@@ -95,19 +107,22 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>
 }
 
-/** POST a replay file. A 400 carries a ValidationProblem body, whose messages are shown as they are. */
-async function checkReplay(file: File): Promise<ReplayCheck> {
+/**
+ * Upload a replay. 201, 200 and 422 all carry a ReplayImport (a rejected game is a normal answer, not an error).
+ * A 400 carries a ValidationProblem body (no file, wrong type), whose messages are shown as they are.
+ */
+async function importReplay(file: File): Promise<ReplayImport> {
   const body = new FormData()
   body.append('file', file)
-  const res = await fetch('/api/replays/check', { method: 'POST', body })
+  const res = await fetch('/api/replays', { method: 'POST', body })
+  if (res.ok || res.status === 422) return res.json() as Promise<ReplayImport>
   if (res.status === 400) {
     // Our endpoint sends a ValidationProblem; a 400 from Kestrel or the proxy may have no JSON body.
     const problem = (await res.json().catch(() => ({}))) as { errors?: Record<string, string[]> }
     const messages = Object.values(problem.errors ?? {}).flat()
     throw new ApiError(400, messages.join(' ') || 'The upload was rejected.')
   }
-  if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText} on /api/replays/check`)
-  return res.json() as Promise<ReplayCheck>
+  throw new ApiError(res.status, `${res.status} ${res.statusText} on /api/replays`)
 }
 
 function qs(params: Record<string, number | undefined>) {
@@ -125,5 +140,6 @@ export const api = {
   players: () => get<PlayerSummary[]>('/api/players'),
   matches: (playerId?: number, take = 15, signal?: AbortSignal) =>
     get<Match[]>(`/api/matches${qs({ playerId, take })}`, signal),
-  checkReplay,
+  replays: (take = 50, signal?: AbortSignal) => get<Replay[]>(`/api/replays${qs({ take })}`, signal),
+  importReplay,
 }

@@ -497,3 +497,6 @@ web/dist/
 *.tfstate*
 *.tfvars
 
+
+# Uploaded replays (raw files kept by the API)
+data/

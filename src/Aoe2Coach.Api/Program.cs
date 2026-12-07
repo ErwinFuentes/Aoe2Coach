@@ -25,6 +25,7 @@ builder.Services.AddScoped<IStatsQueries, StatsQueries>();
 builder.Services.AddScoped<IMatchStore, MatchStore>();
 builder.Services.AddScoped<IPlayerStore, PlayerStore>();
 builder.Services.AddScoped<ICatalogStore, CatalogStore>();
+builder.Services.AddScoped<IReplayStore, ReplayStore>();
 
 // ---- Replay parser (Python mgz, run as a process) ----
 builder.Services.AddOptions<ReplayParserOptions>()
@@ -37,6 +38,20 @@ builder.Services.AddOptions<ReplayParserOptions>()
         o.ScriptPath = Path.GetFullPath(o.ScriptPath, root);
     });
 builder.Services.AddSingleton<IReplayParser, PythonReplayParser>();
+
+// ---- Raw replay files (local folder) ----
+builder.Services.AddOptions<ReplayStorageOptions>()
+    .Bind(builder.Configuration.GetSection(ReplayStorageOptions.Section))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Folder), "ReplayStorage:Folder is missing.")
+    .PostConfigure(o =>
+    {
+        if (!string.IsNullOrWhiteSpace(o.Folder)) o.Folder = Path.GetFullPath(o.Folder, builder.Environment.ContentRootPath);
+    })
+    .ValidateOnStart();
+builder.Services.AddSingleton<IReplayFileStore, FileSystemReplayFileStore>();
+
+// The real clock; tests pass a fixed one.
+builder.Services.AddSingleton(TimeProvider.System);
 
 // ---- Core managers (business rules) ----
 builder.Services.AddScoped<IStatsManager, StatsManager>();
