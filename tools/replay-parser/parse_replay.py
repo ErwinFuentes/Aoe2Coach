@@ -3,7 +3,8 @@
 Called by the .NET API (PythonReplayParser) as:  python -I parse_replay.py <file>
 
 Output is always one JSON object and exit code 0, also when the replay can't be read:
-  {"ok": true,  "gameBuild": 188329, "saveVersion": 68.9, "map": "Arabia", "durationSeconds": 1520, "players": [...]}
+  {"ok": true,  "gameBuild": 188329, "saveVersion": 68.9, "map": "Arabia", "durationSeconds": 1520,
+   "playedAtUtc": "2026-12-07T20:48:27Z", "gameId": "c4e70d7e-...", "rated": true, "players": [...]}
   {"ok": false, "error": "...", "gameBuild": 188329, "saveVersion": 68.9, "campaign": false}
 "campaign" is true when the header names a campaign mission: those games can't be read, and aren't coached anyway.
 A non-zero exit code means the script itself crashed (bad arguments, mgz not installed).
@@ -13,6 +14,7 @@ import re
 import struct
 import sys
 import zlib
+from datetime import timezone
 
 from mgz.fast import header as fast_header
 from mgz.model import parse_match
@@ -82,8 +84,19 @@ def parse(path):
         "saveVersion": save,
         "map": match.map.name,
         "durationSeconds": int(match.duration.total_seconds()),
+        "playedAtUtc": to_utc(match.timestamp),
+        "gameId": match.guid or None,
+        "rated": match.rated,
         "players": players,
     }
+
+
+def to_utc(timestamp):
+    """mgz builds the start time with datetime.fromtimestamp: naive, in this machine's time zone.
+    astimezone() on a naive value assumes that same zone, so this gives back the real UTC moment."""
+    if timestamp is None:
+        return None
+    return timestamp.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 if __name__ == "__main__":

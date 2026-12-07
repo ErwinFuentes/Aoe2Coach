@@ -37,8 +37,81 @@ internal sealed class FakeMatchStore : IMatchStore
 
 internal sealed class FakeReplayParser(ReplayParseResult result) : IReplayParser
 {
-    public Task<ReplayParseResult> ParseAsync(Stream replay, CancellationToken cancellationToken) =>
-        Task.FromResult(result);
+    public int Calls { get; private set; }
+
+    public Task<ReplayParseResult> ParseAsync(Stream replay, CancellationToken cancellationToken)
+    {
+        Calls++;
+        return Task.FromResult(result);
+    }
+}
+
+/// <summary>An in-memory replay table, with the same "unique file hash" rule as the real one.</summary>
+internal sealed class FakeReplayStore : IReplayStore
+{
+    private int _nextId = 1;
+
+    public List<Replay> Replays { get; } = [];
+    public int? LastTake { get; private set; }
+
+    /// <summary>When set, the next AddAsync behaves as if this row (same hash) was saved by another upload just before.</summary>
+    public Replay? SavedByAnotherUpload { get; set; }
+
+    public Task<Replay?> GetByHashAsync(string fileHash, CancellationToken cancellationToken) =>
+        Task.FromResult(Replays.FirstOrDefault(r => r.FileHash == fileHash));
+
+    public Task<Replay?> GetByIdAsync(int replayId, CancellationToken cancellationToken) =>
+        Task.FromResult(Replays.FirstOrDefault(r => r.Id == replayId));
+
+    public Task<IReadOnlyList<Replay>> GetLatestAsync(int take, CancellationToken cancellationToken)
+    {
+        LastTake = take;
+        return Task.FromResult<IReadOnlyList<Replay>>(Replays.Take(take).ToList());
+    }
+
+    public Task<bool> AddAsync(Replay replay, CancellationToken cancellationToken)
+    {
+        if (SavedByAnotherUpload is { } other)
+        {
+            SavedByAnotherUpload = null;
+            Store(other);
+        }
+        if (Replays.Any(r => r.FileHash == replay.FileHash))
+            return Task.FromResult(false);
+
+        Store(replay);
+        return Task.FromResult(true);
+    }
+
+    public Task RemoveAsync(int replayId, CancellationToken cancellationToken)
+    {
+        Replays.RemoveAll(r => r.Id == replayId);
+        return Task.CompletedTask;
+    }
+
+    private void Store(Replay replay)
+    {
+        replay.Id = _nextId++;
+        Replays.Add(replay);
+    }
+}
+
+internal sealed class FakeReplayFileStore : IReplayFileStore
+{
+    public Dictionary<string, byte[]> Files { get; } = [];
+
+    public async Task SaveAsync(string fileHash, Stream content, CancellationToken cancellationToken)
+    {
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, cancellationToken);
+        Files[fileHash] = copy.ToArray();
+    }
+}
+
+/// <summary>A clock that always says the same time.</summary>
+internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
 }
 
 internal sealed class FakePlayerStore(params int[] existingPlayerIds) : IPlayerStore

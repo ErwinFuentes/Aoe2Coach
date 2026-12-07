@@ -56,10 +56,11 @@ cd web; npm run dev                                              # UI  → http:
 - EF Core must stay on **10.x** (11.x requires net11).
 - `nuget.config` clears sources because the machine has an extra global "github" source (NU1507).
 
-## Status / next ideas (last updated 2026-12-03)
+## Status / next ideas (last updated 2026-12-07)
 Done: MVP skeleton, refactor to Core + Api, IResult endpoints, all endpoints verified (200/404/400),
 frontend working against the refactored API.
-- Git: first commit `[001]` exists; the Phase 0 work below is **uncommitted** (commit only when the user asks).
+- Git: `[001]` and `[002]` (PR #1) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
+  Commit only when the user asks; the user pushes and opens PRs. Branch first, never commit on `main`.
 - Phase 0 done (2026-12-02): `.claude/settings.json`, UTC `DateTime` converter, low-sample civs ranked last
   (`CivWinRate.IsLowSample`, < 10 games), React fetch race fixed (AbortController), seeder fixes,
   `tests/Aoe2Coach.Core.Tests` (12 passing).
@@ -70,14 +71,24 @@ frontend working against the refactored API.
   over PyPI mgz needs `pip install --force-reinstall --no-deps -r requirements.txt` (same version number).
   Spike scripts: `tools/replay-spike/`. The user is **Niwer** (profile 2306987, confirmed).
 - Phase 2 started (2026-12-03): replay upload + check (US-16). `IReplayParser` port, `ReplayManager.Check`
-  rules (1v1, a human, readable version, campaign) + 10 tests, `PythonReplayParser` adapter (process per file, JSON on
-  stdout, timeout), `POST /api/replays/check`, React `ReplayCheckCard`. Nothing is stored yet: next is
-  DbUp `0003_replays.sql` + storing accepted replays (US-02).
+  rules (1v1, a human, readable version, campaign), `PythonReplayParser` adapter (process per file, JSON on
+  stdout, timeout), `POST /api/replays/check`.
+- Phase 2 import (2026-12-07, branch `feature/replay-import`): `0003_replays.sql` = `Replays` (unique SHA-256
+  `FileHash`, status Imported/Rejected + problems) + `ReplayParticipants`. Real games are **not** in `Matches`
+  (sample data needs Elo, a profile id, a known result and catalog civs/maps). `ReplayManager.ImportAsync`:
+  hash → duplicate check → parse → keep raw file (`IReplayFileStore`, `data/replays/<hash>.aoe2record`,
+  gitignored) → store; rejected files are re-checked on re-upload. `POST /api/replays` 201/200/422,
+  `GET /api/replays`, `GET /api/replays/{id}`; React `MyGames` (multi-file upload, games table, rejected list).
+  Parser now also returns `playedAtUtc`, `gameId` (game GUID), `rated`. 31 tests.
+  Next: match list filters (US-04: map, civ), then phase 3 (metrics from the stored raw files).
 - Study guide for the user: `C:\Work\FAE\Repos\study\claude-ai-study-guide.md` (section 17 = learning
   path tied to this project).
 
 Pending offers (the user hasn't decided yet, so ask before starting):
-1. First git commit.
+1. "More professional" repo quick wins on a new branch (2026-12-04): README refresh, LICENSE (MIT),
+   `.gitattributes`, `.editorconfig`, GitHub Actions CI, CLAUDE.md cleanup (personal paths/notes →
+   `CLAUDE.local.md`), git author email → GitHub noreply address.
+   C4 architecture diagrams: parked by the user (2026-12-04), don't bring up again unasked.
 2. Project skills: `verify-api` (build → run → hit endpoints) and `new-endpoint` (scaffold per conventions).
 3. Exercise: `GET /api/civilizations/{id}/matchups` (civ vs civ win rates). Suggested first coding task.
 
