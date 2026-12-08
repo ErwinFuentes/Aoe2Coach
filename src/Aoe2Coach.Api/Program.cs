@@ -6,6 +6,7 @@ using Aoe2Coach.Api.Endpoints.Catalog;
 using Aoe2Coach.Api.Endpoints.Matches;
 using Aoe2Coach.Api.Endpoints.Players;
 using Aoe2Coach.Api.Endpoints.Replays;
+using Aoe2Coach.Api.Endpoints.Replays.GetMyAverages;
 using Aoe2Coach.Api.Endpoints.Stats;
 using Aoe2Coach.Core.Managers;
 using Aoe2Coach.Core.Ports.Driven;
@@ -49,6 +50,12 @@ builder.Services.AddOptions<ReplayStorageOptions>()
     })
     .ValidateOnStart();
 builder.Services.AddSingleton<IReplayFileStore, FileSystemReplayFileStore>();
+
+// ---- Who "me" is (until there is sign-in, phase 8) ----
+builder.Services.AddOptions<CoachOptions>()
+    .Bind(builder.Configuration.GetSection(CoachOptions.Section))
+    .Validate(o => o.ProfileId > 0, "Coach:ProfileId must be your AoE2 profile id.")
+    .ValidateOnStart();
 
 // The real clock; tests pass a fixed one.
 builder.Services.AddSingleton(TimeProvider.System);

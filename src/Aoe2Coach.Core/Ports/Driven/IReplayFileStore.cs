@@ -8,4 +8,7 @@ public interface IReplayFileStore
 {
     /// <summary>Stores the content under its hash. Saving the same hash twice is harmless.</summary>
     Task SaveAsync(string fileHash, Stream content, CancellationToken cancellationToken);
+
+    /// <summary>The stored file, or null when it is not there (deleted by hand, other machine). The caller disposes it.</summary>
+    Task<Stream?> OpenReadAsync(string fileHash, CancellationToken cancellationToken);
 }

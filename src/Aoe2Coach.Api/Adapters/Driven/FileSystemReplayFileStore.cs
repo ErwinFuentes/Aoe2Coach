@@ -40,4 +40,13 @@ public sealed class FileSystemReplayFileStore(IOptions<ReplayStorageOptions> opt
             File.Delete(temp); // no error if the move already took it
         }
     }
+
+    public Task<Stream?> OpenReadAsync(string fileHash, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(options.Value.Folder, $"{fileHash}.aoe2record");
+        Stream? stream = File.Exists(path)
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920, useAsync: true)
+            : null;
+        return Task.FromResult(stream);
+    }
 }

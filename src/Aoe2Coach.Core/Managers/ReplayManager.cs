@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using Aoe2Coach.Core.Entities;
+using Aoe2Coach.Core.Metrics;
 using Aoe2Coach.Core.Models;
 using Aoe2Coach.Core.Ports.Driven;
 
@@ -21,6 +22,15 @@ public interface IReplayManager
     Task<IReadOnlyList<Replay>> GetLatestAsync(int? take, CancellationToken cancellationToken);
 
     Task<Replay?> GetByIdAsync(int replayId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Calculates the metrics again from the stored raw files, for every imported game whose metrics are missing
+    /// or were calculated with older rules. Games already up to date are left alone, so running it twice is harmless.
+    /// </summary>
+    Task<MetricsRecalculation> RecalculateMetricsAsync(CancellationToken cancellationToken);
+
+    /// <summary>A player's averages over their imported games (US-05).</summary>
+    Task<MetricAverages> GetAveragesAsync(long profileId, CancellationToken cancellationToken);
 }
 
 public class ReplayManager(
@@ -88,6 +98,58 @@ public class ReplayManager(
     public Task<Replay?> GetByIdAsync(int replayId, CancellationToken cancellationToken) =>
         replayStore.GetByIdAsync(replayId, cancellationToken);
 
+    public async Task<MetricsRecalculation> RecalculateMetricsAsync(CancellationToken cancellationToken)
+    {
+        const int version = ReplayMetricsCalculator.Version;
+        var outdated = await replayStore.GetOutdatedMetricsAsync(version, cancellationToken);
+        int updated = 0, missingFile = 0, unreadable = 0;
+
+        // One at a time: each parse is a Python process. Fine for one player's games; a worker comes in phase 7.
+        foreach (var replay in outdated)
+        {
+            await using var file = await replayFileStore.OpenReadAsync(replay.FileHash, cancellationToken);
+            if (file is null)
+            {
+                missingFile++;
+                continue;
+            }
+
+            var parsed = await replayParser.ParseAsync(file, cancellationToken);
+            if (!parsed.Parsed)
+            {
+                unreadable++;
+                continue;
+            }
+
+            await replayStore.SaveMetricsAsync(replay.Id, version, ReplayMetricsCalculator.Calculate(parsed), cancellationToken);
+            updated++;
+        }
+
+        var imported = await replayStore.CountImportedAsync(cancellationToken);
+        return new MetricsRecalculation(version, updated, imported - outdated.Count, missingFile, unreadable);
+    }
+
+    public async Task<MetricAverages> GetAveragesAsync(long profileId, CancellationToken cancellationToken) =>
+        Averages(await replayStore.GetMetricsByProfileAsync(profileId, cancellationToken));
+
+    /// <summary>Each metric averaged over the games where it happened, so a game without Imperial doesn't count as 0.</summary>
+    public static MetricAverages Averages(IReadOnlyList<ParticipantMetrics> games)
+    {
+        return new MetricAverages(
+            games.Count,
+            Average(m => m.LoomSeconds),
+            Average(m => m.FeudalSeconds),
+            Average(m => m.CastleSeconds),
+            Average(m => m.ImperialSeconds),
+            Average(m => m.Eapm));
+
+        MetricAverage Average(Func<ParticipantMetrics, int?> metric)
+        {
+            var values = games.Select(metric).OfType<int>().ToList();
+            return new MetricAverage(values.Count == 0 ? null : Math.Round(values.Average(), 1), values.Count);
+        }
+    }
+
     /// <summary>The rules, kept pure (no I/O) so they are easy to test.</summary>
     public static ReplayCheck Check(ReplayParseResult replay)
     {
@@ -113,6 +175,8 @@ public class ReplayManager(
     public static Replay ToReplay(ReplayCheck check, string fileHash, string fileName, long fileSizeBytes, DateTime uploadedAtUtc)
     {
         var parsed = check.Replay;
+        // Only an accepted game is analysed; a rejected one is just a line in the import log.
+        var metrics = check.Accepted ? ReplayMetricsCalculator.Calculate(parsed).ToDictionary(m => m.Number) : [];
         return new Replay
         {
             FileHash = fileHash,
@@ -131,6 +195,7 @@ public class ReplayManager(
             DurationSeconds = parsed.DurationSeconds,
             Rated = parsed.Rated,
             VsAi = check.VsAi,
+            MetricsVersion = check.Accepted ? ReplayMetricsCalculator.Version : null,
             Participants = parsed.Players
                 .Select(p => new ReplayParticipant
                 {
@@ -140,6 +205,7 @@ public class ReplayManager(
                     IsAi = p.IsAi,
                     ProfileId = p.ProfileId,
                     Won = p.Won,
+                    Metrics = metrics.GetValueOrDefault(p.Number),
                 })
                 .ToList(),
         };

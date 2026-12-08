@@ -4,8 +4,13 @@ Called by the .NET API (PythonReplayParser) as:  python -I parse_replay.py <file
 
 Output is always one JSON object and exit code 0, also when the replay can't be read:
   {"ok": true,  "gameBuild": 188329, "saveVersion": 68.9, "map": "Arabia", "durationSeconds": 1520,
-   "playedAtUtc": "2026-12-07T20:48:27Z", "gameId": "c4e70d7e-...", "rated": true, "players": [...]}
+   "playedAtUtc": "2026-12-07T20:48:27Z", "gameId": "c4e70d7e-...", "rated": true, "players": [...],
+   "ageUps": [{"player": 1, "age": "Feudal", "seconds": 526.9}, ...],
+   "research": [{"player": 1, "technology": "Feudal Age", "seconds": 396.0}, ...]}
   {"ok": false, "error": "...", "gameBuild": 188329, "saveVersion": 68.9, "campaign": false}
+"ageUps" is when an age was reached (the game's own "advanced to" message); "research" is every research
+click, so it can contain double clicks and cancelled research. The AI's clicks are not in the file.
+Only raw facts are reported here: the .NET side computes the metrics, so the rules live (and are tested) in one place.
 "campaign" is true when the header names a campaign mission: those games can't be read, and aren't coached anyway.
 A non-zero exit code means the script itself crashed (bad arguments, mgz not installed).
 """
@@ -19,6 +24,7 @@ from datetime import timezone
 from mgz.fast import header as fast_header
 from mgz.model import parse_match
 
+AGE_NAMES = {"FEUDAL_AGE": "Feudal", "CASTLE_AGE": "Castle", "IMPERIAL_AGE": "Imperial"}
 AI_PROFILE_IDS = {None, 0, -1, 4294967295}  # how mgz reports "no Steam/Xbox profile"
 HUMAN_TYPE = 2  # player type in the DE header: 2 = human, 4 = computer
 # Campaign missions: the lobby names the campaign mod, or the mission id ("acam3", "rcam1", ...).
@@ -76,6 +82,8 @@ def parse(path):
             "isAi": not is_human,
             "profileId": p.profile_id if is_human else None,
             "won": bool(p.winner) if result_known else None,
+            # mgz counts the AI's own commands too (600+ "actions" a minute), which means nothing for coaching.
+            "eapm": p.eapm if is_human else None,
         })
 
     return {
@@ -88,7 +96,19 @@ def parse(path):
         "gameId": match.guid or None,
         "rated": match.rated,
         "players": players,
+        "ageUps": [
+            {"player": u.player.number, "age": AGE_NAMES[u.age.name], "seconds": seconds(u.timestamp)}
+            for u in match.uptimes if u.player is not None and u.age.name in AGE_NAMES
+        ],
+        "research": [
+            {"player": i.player.number, "technology": i.param, "seconds": seconds(i.timestamp)}
+            for i in match.inputs if i.type == "Research" and i.player is not None and i.param
+        ],
     }
+
+
+def seconds(timestamp):
+    return round(timestamp.total_seconds(), 1)
 
 
 def to_utc(timestamp):

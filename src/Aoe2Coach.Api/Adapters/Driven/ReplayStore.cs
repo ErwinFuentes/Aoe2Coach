@@ -50,8 +50,48 @@ public class ReplayStore(AppDbContext db) : IReplayStore
         // One DELETE statement; ON DELETE CASCADE removes the participants.
         db.Replays.Where(r => r.Id == replayId).ExecuteDeleteAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Replay>> GetOutdatedMetricsAsync(int version, CancellationToken cancellationToken) =>
+        await db.Replays
+            .AsNoTracking()
+            .Where(r => r.Status == ReplayStatus.Imported && (r.MetricsVersion == null || r.MetricsVersion < version))
+            .OrderBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> CountImportedAsync(CancellationToken cancellationToken) =>
+        db.Replays.CountAsync(r => r.Status == ReplayStatus.Imported, cancellationToken);
+
+    public async Task SaveMetricsAsync(
+        int replayId, int version, IReadOnlyList<ParticipantMetrics> metrics, CancellationToken cancellationToken)
+    {
+        // Delete + insert + version in one transaction: a crash never leaves half of a game's metrics,
+        // or new metrics with the old version (which would only cost a recalculation, but still).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        await db.Set<ParticipantMetrics>().Where(m => m.ReplayId == replayId).ExecuteDeleteAsync(cancellationToken);
+        foreach (var row in metrics)
+            row.ReplayId = replayId;
+        db.AddRange(metrics);
+        await db.SaveChangesAsync(cancellationToken);
+        await db.Replays
+            .Where(r => r.Id == replayId)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.MetricsVersion, version), cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+    }
+
+    public async Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, CancellationToken cancellationToken) =>
+        await db.Replays
+            .AsNoTracking()
+            .Where(r => r.Status == ReplayStatus.Imported)
+            .SelectMany(r => r.Participants)
+            .Where(p => p.ProfileId == profileId && p.Metrics != null)
+            .Select(p => p.Metrics!)
+            .ToListAsync(cancellationToken);
+
     private IQueryable<Replay> WithParticipants() =>
         db.Replays
             .AsNoTracking()
-            .Include(r => r.Participants.OrderBy(p => p.Number));
+            .Include(r => r.Participants.OrderBy(p => p.Number))
+            .ThenInclude(p => p.Metrics);
 }

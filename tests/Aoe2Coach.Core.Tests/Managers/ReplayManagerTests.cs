@@ -1,5 +1,6 @@
 using Aoe2Coach.Core.Entities;
 using Aoe2Coach.Core.Managers;
+using Aoe2Coach.Core.Metrics;
 using Aoe2Coach.Core.Models;
 
 namespace Aoe2Coach.Core.Tests.Managers;
@@ -210,6 +211,103 @@ public class ReplayManagerTests
         await Manager(new FakeReplayParser(Parsed()), store).GetLatestAsync(take, CancellationToken.None);
 
         Assert.Equal(expected, store.LastTake);
+    }
+
+    // ---- Metrics (phase 3) ----
+
+    [Fact]
+    public async Task ImportAsync_calculates_the_metrics_of_an_accepted_game()
+    {
+        var store = new FakeReplayStore();
+        var parsed = Parsed(Human(1), Ai(2)) with { AgeUps = [new AgeUp(1, "Feudal", 540)] };
+
+        await Manager(new FakeReplayParser(parsed), store).ImportAsync(new MemoryStream(FileBytes), "game.aoe2record", CancellationToken.None);
+
+        var stored = Assert.Single(store.Replays);
+        Assert.Equal(ReplayMetricsCalculator.Version, stored.MetricsVersion);
+        Assert.Equal(540, stored.Participants.Single(p => p.Number == 1).Metrics?.FeudalSeconds);
+    }
+
+    [Fact]
+    public async Task ImportAsync_does_not_calculate_metrics_for_a_rejected_game()
+    {
+        var store = new FakeReplayStore();
+
+        await Manager(new FakeReplayParser(Parsed(Human(1), Human(2), Human(3))), store)
+            .ImportAsync(new MemoryStream(FileBytes), "4v4.aoe2record", CancellationToken.None);
+
+        var stored = Assert.Single(store.Replays);
+        Assert.Null(stored.MetricsVersion);
+        Assert.All(stored.Participants, p => Assert.Null(p.Metrics));
+    }
+
+    [Fact]
+    public async Task RecalculateMetricsAsync_updates_only_outdated_games_from_their_stored_files()
+    {
+        var store = new FakeReplayStore();
+        var files = new FakeReplayFileStore();
+        var outdated = StoredGame(store, files, "old", metricsVersion: null);
+        var current = StoredGame(store, files, "new", metricsVersion: ReplayMetricsCalculator.Version);
+        var lost = StoredGame(store, files, "lost", metricsVersion: null);
+        files.Files.Remove(lost.FileHash); // the raw file was deleted by hand
+        var parser = new FakeReplayParser(Parsed(Human(1), Ai(2)) with { AgeUps = [new AgeUp(1, "Feudal", 540)] });
+
+        var result = await Manager(parser, store, files).RecalculateMetricsAsync(CancellationToken.None);
+
+        Assert.Equal(new MetricsRecalculation(ReplayMetricsCalculator.Version, Updated: 1, UpToDate: 1, MissingFile: 1, Unreadable: 0), result);
+        Assert.Equal(1, parser.Calls); // the up-to-date game was not parsed again
+        Assert.Equal(ReplayMetricsCalculator.Version, outdated.MetricsVersion);
+        Assert.Equal(540, outdated.Participants.Single(p => p.Number == 1).Metrics?.FeudalSeconds);
+        Assert.Null(lost.MetricsVersion);
+        Assert.Null(current.Participants[0].Metrics);
+    }
+
+    [Fact]
+    public async Task RecalculateMetricsAsync_counts_a_file_the_parser_can_no_longer_read()
+    {
+        var store = new FakeReplayStore();
+        var files = new FakeReplayFileStore();
+        var game = StoredGame(store, files, "old", metricsVersion: null);
+
+        var result = await Manager(new FakeReplayParser(ReplayParseResult.Failed("boom")), store, files)
+            .RecalculateMetricsAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.Unreadable);
+        Assert.Null(game.MetricsVersion);
+    }
+
+    [Fact]
+    public void Averages_count_each_metric_only_in_the_games_where_it_happened()
+    {
+        ParticipantMetrics[] games =
+        [
+            new() { FeudalSeconds = 540, CastleSeconds = 1200, Eapm = 50 },
+            new() { FeudalSeconds = 560, CastleSeconds = null, Eapm = 61 }, // game ended in Feudal
+            new() { FeudalSeconds = 551, CastleSeconds = 1250, ImperialSeconds = 2000, Eapm = 55 },
+        ];
+
+        var averages = ReplayManager.Averages(games);
+
+        Assert.Equal(3, averages.Games);
+        Assert.Equal(new MetricAverage(550.3, 3), averages.Feudal);
+        Assert.Equal(new MetricAverage(1225, 2), averages.Castle); // not (1200 + 0 + 1250) / 3
+        Assert.Equal(new MetricAverage(2000, 1), averages.Imperial);
+        Assert.Equal(new MetricAverage(null, 0), averages.Loom);
+        Assert.Equal(new MetricAverage(55.3, 3), averages.Eapm);
+    }
+
+    private static Replay StoredGame(FakeReplayStore store, FakeReplayFileStore files, string hash, int? metricsVersion)
+    {
+        var replay = new Replay
+        {
+            FileHash = hash,
+            Status = ReplayStatus.Imported,
+            MetricsVersion = metricsVersion,
+            Participants = [new ReplayParticipant { Number = 1, Name = "Niwer" }, new ReplayParticipant { Number = 2, Name = "AI" }],
+        };
+        store.AddAsync(replay, CancellationToken.None).GetAwaiter().GetResult();
+        files.Files[hash] = FileBytes;
+        return replay;
     }
 
     private static ReplayManager Manager(FakeReplayParser parser, FakeReplayStore? store = null, FakeReplayFileStore? files = null) =>

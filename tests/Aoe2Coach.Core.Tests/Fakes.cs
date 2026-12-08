@@ -89,6 +89,31 @@ internal sealed class FakeReplayStore : IReplayStore
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyList<Replay>> GetOutdatedMetricsAsync(int version, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Replay>>(Replays
+            .Where(r => r.Status == ReplayStatus.Imported && (r.MetricsVersion ?? 0) < version)
+            .ToList());
+
+    public Task<int> CountImportedAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Replays.Count(r => r.Status == ReplayStatus.Imported));
+
+    public Task SaveMetricsAsync(int replayId, int version, IReadOnlyList<ParticipantMetrics> metrics, CancellationToken cancellationToken)
+    {
+        var replay = Replays.Single(r => r.Id == replayId);
+        replay.MetricsVersion = version;
+        foreach (var participant in replay.Participants)
+            participant.Metrics = metrics.FirstOrDefault(m => m.Number == participant.Number);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ParticipantMetrics>>(Replays
+            .Where(r => r.Status == ReplayStatus.Imported)
+            .SelectMany(r => r.Participants)
+            .Where(p => p.ProfileId == profileId && p.Metrics is not null)
+            .Select(p => p.Metrics!)
+            .ToList());
+
     private void Store(Replay replay)
     {
         replay.Id = _nextId++;
@@ -106,6 +131,9 @@ internal sealed class FakeReplayFileStore : IReplayFileStore
         await content.CopyToAsync(copy, cancellationToken);
         Files[fileHash] = copy.ToArray();
     }
+
+    public Task<Stream?> OpenReadAsync(string fileHash, CancellationToken cancellationToken) =>
+        Task.FromResult<Stream?>(Files.TryGetValue(fileHash, out var bytes) ? new MemoryStream(bytes) : null);
 }
 
 /// <summary>A clock that always says the same time.</summary>

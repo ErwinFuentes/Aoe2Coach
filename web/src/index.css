@@ -119,3 +119,8 @@ td { border-bottom: 1px solid var(--grid); padding: 6px 8px; white-space: nowrap
 }
 .import-log { margin-top: 12px; }
 .import-log ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Phase 3 metrics: your value vs your own average (blue = better, red = worse; title has the numbers). */
+.averages { margin: 0 0 12px; }
+td.better { color: var(--pos); font-weight: 600; }
+td.worse { color: var(--neg); font-weight: 600; }
