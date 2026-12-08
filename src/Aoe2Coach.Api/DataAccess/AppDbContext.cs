@@ -63,6 +63,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasKey(p => new { p.ReplayId, p.Number });
             // The number comes from the game, not from SQL Server.
             entity.Property(p => p.Number).ValueGeneratedNever();
+            // One-to-one: the metrics row shares the participant's key (ReplayId, Number).
+            entity.HasOne(p => p.Metrics).WithOne()
+                .HasForeignKey<ParticipantMetrics>(m => new { m.ReplayId, m.Number });
+        });
+
+        builder.Entity<ParticipantMetrics>(entity =>
+        {
+            entity.ToTable("ReplayParticipantMetrics");
+            entity.HasKey(m => new { m.ReplayId, m.Number });
         });
     }
 }

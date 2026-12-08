@@ -2,7 +2,16 @@ namespace Aoe2Coach.Core.Models;
 
 /// <summary>One player as read from a replay file.</summary>
 /// <param name="Won">Null when the replay does not record the result (e.g. the game was left early).</param>
-public sealed record ReplayPlayer(int Number, string Name, string Civilization, bool IsAi, long? ProfileId, bool? Won);
+/// <param name="Eapm">Effective actions per minute. Null for the AI.</param>
+public sealed record ReplayPlayer(
+    int Number, string Name, string Civilization, bool IsAi, long? ProfileId, bool? Won, int? Eapm = null);
+
+/// <summary>A player reached an age (the game's own "advanced to" message).</summary>
+/// <param name="Age">"Feudal", "Castle" or "Imperial".</param>
+public sealed record AgeUp(int Player, string Age, double Seconds);
+
+/// <summary>A research click. Can be a double click or a cancelled research. The AI's clicks are not recorded.</summary>
+public sealed record ResearchClick(int Player, string Technology, double Seconds);
 
 /// <summary>
 /// What the replay parser could read. When <see cref="Parsed"/> is false only the version fields
@@ -12,6 +21,8 @@ public sealed record ReplayPlayer(int Number, string Name, string Civilization, 
 /// <param name="PlayedAtUtc">When the game started.</param>
 /// <param name="GameId">The game's GUID: the same for every player's recording of one game.</param>
 /// <param name="Rated">A ranked (ladder) game.</param>
+/// <param name="AgeUps">Null (= none) when the parser didn't report them.</param>
+/// <param name="Research">Null (= none) when the parser didn't report them.</param>
 public sealed record ReplayParseResult(
     bool Parsed,
     string? Error,
@@ -23,7 +34,9 @@ public sealed record ReplayParseResult(
     bool IsCampaign = false,
     DateTime? PlayedAtUtc = null,
     string? GameId = null,
-    bool? Rated = null)
+    bool? Rated = null,
+    IReadOnlyList<AgeUp>? AgeUps = null,
+    IReadOnlyList<ResearchClick>? Research = null)
 {
     public static ReplayParseResult Failed(string error, int? gameBuild = null, double? saveVersion = null, bool isCampaign = false) =>
         new(Parsed: false, error, gameBuild, saveVersion, Map: null, DurationSeconds: null, Players: [], isCampaign);

@@ -11,7 +11,36 @@ public sealed record ReplayCheckDto(
     int? DurationMinutes,
     List<ReplayPlayerDto> Players);
 
-public sealed record ReplayPlayerDto(int Number, string Name, string Civilization, bool IsAi, long? ProfileId, bool? Won);
+/// <param name="Metrics">Null when not calculated (rejected replay, the check endpoint, or not recalculated yet).</param>
+public sealed record ReplayPlayerDto(
+    int Number, string Name, string Civilization, bool IsAi, long? ProfileId, bool? Won, PlayerMetricsDto? Metrics = null);
+
+/// <summary>Whole seconds of game time. Null = didn't happen (age not reached) or not recorded (the AI's clicks).</summary>
+public sealed record PlayerMetricsDto(
+    int? LoomSeconds,
+    int? FeudalClickSeconds,
+    int? FeudalSeconds,
+    int? CastleClickSeconds,
+    int? CastleSeconds,
+    int? ImperialClickSeconds,
+    int? ImperialSeconds,
+    int? Eapm);
+
+/// <summary>Average over <paramref name="Games"/> games (the ones where the metric happened).</summary>
+public sealed record MetricAverageDto(double? Value, int Games);
+
+/// <summary>Your averages (US-05). <paramref name="ProfileId"/> tells the web app which player in a game is you.</summary>
+public sealed record MyAveragesDto(
+    long ProfileId,
+    int Games,
+    MetricAverageDto LoomSeconds,
+    MetricAverageDto FeudalSeconds,
+    MetricAverageDto CastleSeconds,
+    MetricAverageDto ImperialSeconds,
+    MetricAverageDto Eapm);
+
+/// <summary>Answer of POST /api/replays/metrics/recalculate.</summary>
+public sealed record MetricsRecalculationDto(int Version, int Updated, int UpToDate, int MissingFile, int Unreadable);
 
 /// <summary>A stored replay: an imported game, or a rejected upload from the import log.</summary>
 /// <param name="Status">"Imported" or "Rejected".</param>

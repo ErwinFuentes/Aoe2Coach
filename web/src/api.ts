@@ -54,7 +54,37 @@ export interface ReplayPlayer {
   profileId: number | null
   /** null when the replay does not record the result. */
   won: boolean | null
+  /** null when not calculated (rejected replay, or not recalculated yet). */
+  metrics: PlayerMetrics | null
 }
+
+/** Whole seconds of game time. null = didn't happen (age not reached) or not recorded (the AI's clicks). */
+export interface PlayerMetrics {
+  loomSeconds: number | null
+  feudalClickSeconds: number | null
+  feudalSeconds: number | null
+  castleClickSeconds: number | null
+  castleSeconds: number | null
+  imperialClickSeconds: number | null
+  imperialSeconds: number | null
+  eapm: number | null
+}
+
+/** An average over `games` games: the ones where the metric happened. */
+export interface MetricAverage { value: number | null; games: number }
+
+/** Answer of GET /api/replays/my-averages. `profileId` says which player in a game is you. */
+export interface MyAverages {
+  profileId: number
+  games: number
+  loomSeconds: MetricAverage
+  feudalSeconds: MetricAverage
+  castleSeconds: MetricAverage
+  imperialSeconds: MetricAverage
+  eapm: MetricAverage
+}
+
+export interface MetricsRecalculation { version: number; updated: number; upToDate: number; missingFile: number; unreadable: number }
 
 /** A stored replay: one of your games, or a rejected upload from the import log. */
 export interface Replay {
@@ -125,6 +155,12 @@ async function importReplay(file: File): Promise<ReplayImport> {
   throw new ApiError(res.status, `${res.status} ${res.statusText} on /api/replays`)
 }
 
+async function recalculateMetrics(): Promise<MetricsRecalculation> {
+  const res = await fetch('/api/replays/metrics/recalculate', { method: 'POST' })
+  if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText} on /api/replays/metrics/recalculate`)
+  return res.json() as Promise<MetricsRecalculation>
+}
+
 function qs(params: Record<string, number | undefined>) {
   const s = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) if (v !== undefined) s.set(k, String(v))
@@ -142,4 +178,6 @@ export const api = {
     get<Match[]>(`/api/matches${qs({ playerId, take })}`, signal),
   replays: (take = 50, signal?: AbortSignal) => get<Replay[]>(`/api/replays${qs({ take })}`, signal),
   importReplay,
+  myAverages: (signal?: AbortSignal) => get<MyAverages>('/api/replays/my-averages', signal),
+  recalculateMetrics,
 }

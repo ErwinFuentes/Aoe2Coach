@@ -31,6 +31,12 @@ public class Replay
     public bool? Rated { get; set; }
     public bool VsAi { get; set; }
 
+    /// <summary>
+    /// The <see cref="Metrics.ReplayMetricsCalculator.Version"/> the metrics were calculated with. Null = never.
+    /// Lower than the current version = the rules changed since, so the metrics are recalculated from the raw file.
+    /// </summary>
+    public int? MetricsVersion { get; set; }
+
     public List<ReplayParticipant> Participants { get; set; } = [];
 }
 
@@ -55,4 +61,34 @@ public class ReplayParticipant
 
     /// <summary>Null when the replay doesn't record the result.</summary>
     public bool? Won { get; set; }
+
+    /// <summary>Null when the metrics were not calculated (rejected replay, or imported before phase 3).</summary>
+    public ParticipantMetrics? Metrics { get; set; }
+}
+
+/// <summary>
+/// What one player did in one game (US-05, US-08), in whole seconds of game time. Calculated from the raw
+/// replay by <see cref="Metrics.ReplayMetricsCalculator"/>, so it can always be calculated again.
+/// A null means "didn't happen" (age not reached, no Loom) or "not recorded" (the AI's clicks).
+/// </summary>
+public class ParticipantMetrics
+{
+    public int ReplayId { get; set; }
+    public int Number { get; set; }
+
+    public int? LoomSeconds { get; set; }
+
+    /// <summary>The click that started the research that went through.</summary>
+    public int? FeudalClickSeconds { get; set; }
+
+    /// <summary>When the age was reached.</summary>
+    public int? FeudalSeconds { get; set; }
+
+    public int? CastleClickSeconds { get; set; }
+    public int? CastleSeconds { get; set; }
+    public int? ImperialClickSeconds { get; set; }
+    public int? ImperialSeconds { get; set; }
+
+    /// <summary>Effective actions per minute. Null for the AI.</summary>
+    public int? Eapm { get; set; }
 }

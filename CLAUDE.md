@@ -56,10 +56,10 @@ cd web; npm run dev                                              # UI  → http:
 - EF Core must stay on **10.x** (11.x requires net11).
 - `nuget.config` clears sources because the machine has an extra global "github" source (NU1507).
 
-## Status / next ideas (last updated 2026-12-07)
+## Status / next ideas (last updated 2026-12-08)
 Done: MVP skeleton, refactor to Core + Api, IResult endpoints, all endpoints verified (200/404/400),
 frontend working against the refactored API.
-- Git: `[001]` and `[002]` (PR #1) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
+- Git: `[001]`, `[002]` (PR #1) and `[003]` (PR #2) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
   Commit only when the user asks; the user pushes and opens PRs. Branch first, never commit on `main`.
 - Phase 0 done (2026-12-02): `.claude/settings.json`, UTC `DateTime` converter, low-sample civs ranked last
   (`CivWinRate.IsLowSample`, < 10 games), React fetch race fixed (AbortController), seeder fixes,
@@ -80,7 +80,17 @@ frontend working against the refactored API.
   gitignored) → store; rejected files are re-checked on re-upload. `POST /api/replays` 201/200/422,
   `GET /api/replays`, `GET /api/replays/{id}`; React `MyGames` (multi-file upload, games table, rejected list).
   Parser now also returns `playedAtUtc`, `gameId` (game GUID), `rated`. 31 tests.
-  Next: match list filters (US-04: map, civ), then phase 3 (metrics from the stored raw files).
+  `[003]` merged (PR #2). US-04 filters still open (postponed by the user).
+- Phase 3 started (2026-12-08, branch `feature/replay-metrics`), slice 1 = US-05 age-ups + Loom + eAPM.
+  `parse_replay.py` reports raw facts only (`ageUps` = mgz `uptimes`, the game's "advanced to" message = **reached**,
+  not the click; `research` clicks; `eapm`, null for the AI). Core `Metrics/ReplayMetricsCalculator` (pure,
+  `Version` const) → `ParticipantMetrics` (`0004_replay_metrics.sql`, 1:1 with a participant, whole seconds;
+  `Replays.MetricsVersion`). Click that counts = last click before reached. **Raise `Version` when a rule
+  changes**, then `POST /api/replays/metrics/recalculate` (re-parses stored raw files; idempotent).
+  `GET /api/replays/my-averages` (who "me" is = `Coach:ProfileId`; averages per metric only over games where it
+  happened, computed in Core). UI: metric columns in "My games", blue/red vs your average. 45 tests.
+  Next slices: US-06 TC idle (simulate the villager queue per TC from `Queue`/`Unqueue` inputs, 25 s/villager;
+  the AI's queue commands are not recorded), US-08 villager count, US-07 build order.
 - Study guide for the user: `C:\Work\FAE\Repos\study\claude-ai-study-guide.md` (section 17 = learning
   path tied to this project).
 

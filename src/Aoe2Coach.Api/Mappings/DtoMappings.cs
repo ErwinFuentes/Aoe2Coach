@@ -92,6 +92,30 @@ public static class DtoMappings
         replay.VsAi,
         replay.Participants
             .OrderBy(p => p.Number)
-            .Select(p => new ReplayPlayerDto(p.Number, p.Name, p.Civilization, p.IsAi, p.ProfileId, p.Won))
+            .Select(p => new ReplayPlayerDto(p.Number, p.Name, p.Civilization, p.IsAi, p.ProfileId, p.Won, p.Metrics?.ToDto()))
             .ToList());
+
+    public static PlayerMetricsDto ToDto(this ParticipantMetrics m) => new(
+        m.LoomSeconds,
+        m.FeudalClickSeconds,
+        m.FeudalSeconds,
+        m.CastleClickSeconds,
+        m.CastleSeconds,
+        m.ImperialClickSeconds,
+        m.ImperialSeconds,
+        m.Eapm);
+
+    public static MyAveragesDto ToDto(this MetricAverages a, long profileId) => new(
+        profileId,
+        a.Games,
+        a.Loom.ToDto(),
+        a.Feudal.ToDto(),
+        a.Castle.ToDto(),
+        a.Imperial.ToDto(),
+        a.Eapm.ToDto());
+
+    public static MetricAverageDto ToDto(this MetricAverage a) => new(a.Value, a.Games);
+
+    public static MetricsRecalculationDto ToDto(this MetricsRecalculation r) =>
+        new(r.Version, r.Updated, r.UpToDate, r.MissingFile, r.Unreadable);
 }

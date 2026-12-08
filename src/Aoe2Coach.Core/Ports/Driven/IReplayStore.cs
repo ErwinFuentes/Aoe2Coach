@@ -21,4 +21,16 @@ public interface IReplayStore
     Task<bool> AddAsync(Replay replay, CancellationToken cancellationToken);
 
     Task RemoveAsync(int replayId, CancellationToken cancellationToken);
+
+    /// <summary>Imported replays (without participants) whose metrics are missing or older than <paramref name="version"/>.</summary>
+    Task<IReadOnlyList<Replay>> GetOutdatedMetricsAsync(int version, CancellationToken cancellationToken);
+
+    /// <summary>Number of imported replays.</summary>
+    Task<int> CountImportedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Replaces the replay's metrics and sets its MetricsVersion, in one transaction.</summary>
+    Task SaveMetricsAsync(int replayId, int version, IReadOnlyList<ParticipantMetrics> metrics, CancellationToken cancellationToken);
+
+    /// <summary>The metrics of this profile id in every imported game that has them.</summary>
+    Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, CancellationToken cancellationToken);
 }
