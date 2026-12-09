@@ -38,14 +38,14 @@ internal static class ImportReplayEndpoint
 
         await using var stream = file.OpenReadStream();
         var import = await replayManager.ImportAsync(stream, file.FileName, cancellationToken);
-        var dto = import.ToDto();
+        var importDto = import.ToDto();
 
         // 400 = the upload itself is wrong (no file, wrong type); 422 = a real replay, but not one the coach analyses.
         return import.Outcome switch
         {
-            ReplayImportOutcome.Imported => TypedResults.Created($"/api/replays/{import.Replay.Id}", dto),
-            ReplayImportOutcome.AlreadyImported => TypedResults.Ok(dto),
-            _ => TypedResults.UnprocessableEntity(dto),
+            ReplayImportOutcome.Imported => TypedResults.Created($"/api/replays/{import.Replay.Id}", importDto),
+            ReplayImportOutcome.AlreadyImported => TypedResults.Ok(importDto),
+            _ => TypedResults.UnprocessableEntity(importDto),
         };
     }
 }

@@ -37,7 +37,8 @@ internal static class GetMyAveragesEndpoint
     {
         var profileId = options.Value.ProfileId;
         var averages = await replayManager.GetAveragesAsync(profileId, cancellationToken);
+        var averagesDto = averages.ToDto(profileId);
 
-        return TypedResults.Ok(averages.ToDto(profileId));
+        return TypedResults.Ok(averagesDto);
     }
 }

@@ -25,7 +25,8 @@ internal static class RecalculateMetricsEndpoint
         CancellationToken cancellationToken)
     {
         var result = await replayManager.RecalculateMetricsAsync(cancellationToken);
+        var resultDto = result.ToDto();
 
-        return TypedResults.Ok(result.ToDto());
+        return TypedResults.Ok(resultDto);
     }
 }

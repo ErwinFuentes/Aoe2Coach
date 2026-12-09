@@ -32,7 +32,9 @@ cd web; npm run dev                                              # UI  → http:
   `<Feature>Endpoints.cs` creates the group (route + tag) and chains the Map calls.
   Register new features in `Program.cs`.
 - Handlers return **`Task<IResult>`** and build responses with **`TypedResults.*`** (not `Results<…>` unions).
-  Use a ternary for null → `TypedResults.NotFound()`.
+  Use a guard clause for null: `if (x is null)` + `return TypedResults.NotFound();` on its own line.
+- Handler shape: load → guard (404) → map into a named variable (`var replayDtos = replays.Select(r => r.ToDto()).ToList();`,
+  `var overviewDto = overview.ToDto();`) → `return TypedResults.Ok(replayDtos);`.
 - **Declare every response** on the route: `.Produces<T>()`, `.Produces(StatusCodes.Status404NotFound)`,
   `.ProducesValidationProblem()`. Also `WithName`, `WithSummary`, `WithDescription`.
 - Query strings bind to a `[AsParameters]` record next to the endpoint. It **must be `public`**, otherwise
@@ -59,7 +61,7 @@ cd web; npm run dev                                              # UI  → http:
 ## Status / next ideas (last updated 2026-12-08)
 Done: MVP skeleton, refactor to Core + Api, IResult endpoints, all endpoints verified (200/404/400),
 frontend working against the refactored API.
-- Git: `[001]`, `[002]` (PR #1) and `[003]` (PR #2) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
+- Git: `[001]`, `[002]` (PR #1), `[003]` (PR #2) and `[004]` (phase 3 slice 1) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
   Commit only when the user asks; the user pushes and opens PRs. Branch first, never commit on `main`.
 - Phase 0 done (2026-12-02): `.claude/settings.json`, UTC `DateTime` converter, low-sample civs ranked last
   (`CivWinRate.IsLowSample`, < 10 games), React fetch race fixed (AbortController), seeder fixes,

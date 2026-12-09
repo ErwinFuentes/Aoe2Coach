@@ -22,7 +22,8 @@ internal static class GetOverviewEndpoint
         CancellationToken cancellationToken)
     {
         var overview = await statsManager.GetOverviewAsync(cancellationToken);
+        var overviewDto = overview.ToDto();
 
-        return TypedResults.Ok(overview.ToDto());
+        return TypedResults.Ok(overviewDto);
     }
 }

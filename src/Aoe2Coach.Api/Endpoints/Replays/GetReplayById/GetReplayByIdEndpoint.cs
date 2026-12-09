@@ -24,9 +24,11 @@ internal static class GetReplayByIdEndpoint
         CancellationToken cancellationToken)
     {
         var replay = await replayManager.GetByIdAsync(replayId, cancellationToken);
+        if (replay is null)
+            return TypedResults.NotFound();
 
-        return replay is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(replay.ToDto());
+        var replayDto = replay.ToDto();
+
+        return TypedResults.Ok(replayDto);
     }
 }

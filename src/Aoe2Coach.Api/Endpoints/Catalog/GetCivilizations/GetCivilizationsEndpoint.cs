@@ -22,7 +22,8 @@ internal static class GetCivilizationsEndpoint
         CancellationToken cancellationToken)
     {
         var civilizations = await catalogManager.GetCivilizationsAsync(cancellationToken);
+        var civilizationDtos = civilizations.Select(c => c.ToDto()).ToList();
 
-        return TypedResults.Ok(civilizations.Select(c => c.ToDto()).ToList());
+        return TypedResults.Ok(civilizationDtos);
     }
 }

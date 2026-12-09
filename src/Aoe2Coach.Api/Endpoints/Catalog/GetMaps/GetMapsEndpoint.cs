@@ -22,7 +22,8 @@ internal static class GetMapsEndpoint
         CancellationToken cancellationToken)
     {
         var maps = await catalogManager.GetMapsAsync(cancellationToken);
+        var mapDtos = maps.Select(m => m.ToDto()).ToList();
 
-        return TypedResults.Ok(maps.Select(m => m.ToDto()).ToList());
+        return TypedResults.Ok(mapDtos);
     }
 }

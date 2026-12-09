@@ -22,7 +22,8 @@ internal static class GetPlayersEndpoint
         CancellationToken cancellationToken)
     {
         var players = await playerManager.GetAllAsync(cancellationToken);
+        var playerDtos = players.Select(p => p.ToDto()).ToList();
 
-        return TypedResults.Ok(players.Select(p => p.ToDto()).ToList());
+        return TypedResults.Ok(playerDtos);
     }
 }
