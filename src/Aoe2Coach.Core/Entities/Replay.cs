@@ -89,6 +89,15 @@ public class ParticipantMetrics
     public int? ImperialClickSeconds { get; set; }
     public int? ImperialSeconds { get; set; }
 
+    /// <summary>
+    /// Seconds the first Town Center was idle in the Dark Age (US-06). A lower bound: see
+    /// <see cref="Metrics.TownCenterIdle"/>. Null for the AI (its clicks aren't recorded).
+    /// </summary>
+    public int? TcIdleDarkSeconds { get; set; }
+
+    /// <summary>The same for the Feudal Age (until Castle Age or the end of the game). Null = Feudal not reached.</summary>
+    public int? TcIdleFeudalSeconds { get; set; }
+
     /// <summary>Effective actions per minute. Null for the AI.</summary>
     public int? Eapm { get; set; }
 }

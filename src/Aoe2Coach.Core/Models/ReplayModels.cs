@@ -14,6 +14,12 @@ public sealed record AgeUp(int Player, string Age, double Seconds);
 public sealed record ResearchClick(int Player, string Technology, double Seconds);
 
 /// <summary>
+/// A click on the player's first Town Center: <paramref name="Count"/> villagers, or a research (<paramref name="Item"/>
+/// = its name, Count 1). Recorded even when the game refused it (not enough food).
+/// </summary>
+public sealed record TownCenterClick(int Player, string Item, int Count, double Seconds);
+
+/// <summary>
 /// What the replay parser could read. When <see cref="Parsed"/> is false only the version fields
 /// (if the header start was readable), <see cref="Error"/> and <see cref="IsCampaign"/> are set.
 /// </summary>
@@ -23,6 +29,7 @@ public sealed record ResearchClick(int Player, string Technology, double Seconds
 /// <param name="Rated">A ranked (ladder) game.</param>
 /// <param name="AgeUps">Null (= none) when the parser didn't report them.</param>
 /// <param name="Research">Null (= none) when the parser didn't report them.</param>
+/// <param name="TownCenter">Null (= none) when the parser didn't report them.</param>
 public sealed record ReplayParseResult(
     bool Parsed,
     string? Error,
@@ -36,7 +43,8 @@ public sealed record ReplayParseResult(
     string? GameId = null,
     bool? Rated = null,
     IReadOnlyList<AgeUp>? AgeUps = null,
-    IReadOnlyList<ResearchClick>? Research = null)
+    IReadOnlyList<ResearchClick>? Research = null,
+    IReadOnlyList<TownCenterClick>? TownCenter = null)
 {
     public static ReplayParseResult Failed(string error, int? gameBuild = null, double? saveVersion = null, bool isCampaign = false) =>
         new(Parsed: false, error, gameBuild, saveVersion, Map: null, DurationSeconds: null, Players: [], isCampaign);

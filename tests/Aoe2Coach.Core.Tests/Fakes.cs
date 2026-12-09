@@ -106,9 +106,10 @@ internal sealed class FakeReplayStore : IReplayStore
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(
+        long profileId, int minimumGameSeconds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ParticipantMetrics>>(Replays
-            .Where(r => r.Status == ReplayStatus.Imported)
+            .Where(r => r.Status == ReplayStatus.Imported && r.DurationSeconds >= minimumGameSeconds)
             .SelectMany(r => r.Participants)
             .Where(p => p.ProfileId == profileId && p.Metrics is not null)
             .Select(p => p.Metrics!)

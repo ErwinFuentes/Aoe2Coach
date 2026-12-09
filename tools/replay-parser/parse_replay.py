@@ -6,10 +6,14 @@ Output is always one JSON object and exit code 0, also when the replay can't be 
   {"ok": true,  "gameBuild": 188329, "saveVersion": 68.9, "map": "Arabia", "durationSeconds": 1520,
    "playedAtUtc": "2026-12-07T20:48:27Z", "gameId": "c4e70d7e-...", "rated": true, "players": [...],
    "ageUps": [{"player": 1, "age": "Feudal", "seconds": 526.9}, ...],
-   "research": [{"player": 1, "technology": "Feudal Age", "seconds": 396.0}, ...]}
+   "research": [{"player": 1, "technology": "Feudal Age", "seconds": 396.0}, ...],
+   "townCenter": [{"player": 1, "item": "Villager", "count": 3, "seconds": 0.4}, ...]}
   {"ok": false, "error": "...", "gameBuild": 188329, "saveVersion": 68.9, "campaign": false}
 "ageUps" is when an age was reached (the game's own "advanced to" message); "research" is every research
 click, so it can contain double clicks and cancelled research. The AI's clicks are not in the file.
+"townCenter" is every villager and research click on each player's first Town Center (the building of their
+first villager click), for the TC idle time (US-06). A click is recorded even when the game refused it (not
+enough food), so the .NET side treats these as an upper bound of the TC's work.
 Only raw facts are reported here: the .NET side computes the metrics, so the rules live (and are tested) in one place.
 "campaign" is true when the header names a campaign mission: those games can't be read, and aren't coached anyway.
 A non-zero exit code means the script itself crashed (bad arguments, mgz not installed).
@@ -104,7 +108,37 @@ def parse(path):
             {"player": i.player.number, "technology": i.param, "seconds": seconds(i.timestamp)}
             for i in match.inputs if i.type == "Research" and i.player is not None and i.param
         ],
+        "townCenter": town_center_clicks(match),
     }
+
+
+def town_center_clicks(match):
+    """Villager and research clicks on each player's first TC. A villager click on several selected buildings
+    spreads its amount over them in turn, so the first TC gets every len(ids)-th villager.
+    "Unqueue" (cancel) clicks are left out: mgz can't tell which building they were for."""
+    first_tc = {}
+    for i in match.inputs:
+        ids = (i.payload or {}).get("object_ids") or []
+        if i.player is not None and i.type == "Queue" and i.param == "Villager" and ids and i.player.number not in first_tc:
+            first_tc[i.player.number] = ids[0]
+
+    clicks = []
+    for i in match.inputs:
+        if i.player is None or i.type not in ("Queue", "Research") or not i.param:
+            continue
+        tc = first_tc.get(i.player.number)
+        ids = (i.payload or {}).get("object_ids") or []
+        if tc not in ids:
+            continue
+        if i.type == "Queue":
+            if i.param != "Villager":
+                continue
+            count = sum(1 for k in range(i.payload.get("amount") or 1) if ids[k % len(ids)] == tc)
+        else:
+            count = 1
+        if count:
+            clicks.append({"player": i.player.number, "item": i.param, "count": count, "seconds": seconds(i.timestamp)})
+    return clicks
 
 
 def seconds(timestamp):

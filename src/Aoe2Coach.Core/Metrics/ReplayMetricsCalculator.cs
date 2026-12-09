@@ -4,7 +4,7 @@ using Aoe2Coach.Core.Models;
 namespace Aoe2Coach.Core.Metrics;
 
 /// <summary>
-/// Turns what the parser read into per-player metrics (US-05 age-ups, Loom, US-08 eAPM).
+/// Turns what the parser read into per-player metrics (US-05 age-ups, Loom, US-06 TC idle, US-08 eAPM).
 /// Pure (no I/O), so every rule is a unit test away.
 /// </summary>
 public static class ReplayMetricsCalculator
@@ -13,7 +13,7 @@ public static class ReplayMetricsCalculator
     /// Raise this whenever a rule below changes or a metric is added: every stored game with a lower
     /// version is then calculated again from its raw file (POST /api/replays/metrics/recalculate).
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2; // 2: TC idle time
 
     public const string Loom = "Loom";
 
@@ -24,6 +24,7 @@ public static class ReplayMetricsCalculator
     {
         var ageUps = replay.AgeUps ?? [];
         var research = replay.Research ?? [];
+        var townCenter = replay.TownCenter ?? [];
 
         return replay.Players
             .Select(player =>
@@ -41,6 +42,12 @@ public static class ReplayMetricsCalculator
                     })
                     .ToArray();
 
+                var idle = TownCenterIdle.Calculate(
+                    townCenter.Where(c => c.Player == player.Number).ToList(),
+                    feudalReached: times[0].Reached,
+                    castleReached: times[1].Reached,
+                    gameEnd: replay.DurationSeconds ?? 0);
+
                 return new ParticipantMetrics
                 {
                     Number = player.Number,
@@ -51,6 +58,8 @@ public static class ReplayMetricsCalculator
                     CastleSeconds = Whole(times[1].Reached),
                     ImperialClickSeconds = Whole(times[2].Click),
                     ImperialSeconds = Whole(times[2].Reached),
+                    TcIdleDarkSeconds = Whole(idle?.Dark),
+                    TcIdleFeudalSeconds = Whole(idle?.Feudal),
                     Eapm = player.IsAi ? null : player.Eapm,
                 };
             })

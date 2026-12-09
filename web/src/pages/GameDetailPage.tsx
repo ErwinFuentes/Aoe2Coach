@@ -4,7 +4,7 @@ import { AgeTimeline } from '../components/AgeTimeline'
 import { clock, duration, formatDate, gameType, sides, winner } from '../format'
 import { paths, usePageTitle } from '../router'
 
-/** One game (#/games/12): the age-up timeline and you vs your opponent. Phase 3 adds TC idle, villagers, build order. */
+/** One game (#/games/12): the age-up timeline and you vs your opponent. Phase 3 adds villagers and build order. */
 export function GameDetailPage({ id }: { id: number }) {
   const [replay, setReplay] = useState<Replay>()
   const [averages, setAverages] = useState<MyAverages>()
@@ -77,12 +77,16 @@ export function GameDetailPage({ id }: { id: number }) {
           <section className="card">
             <h2>Side by side</h2>
             <ComparisonTable players={players} me={me} averages={me ? averages : undefined} />
+            <p className="muted small">
+              TC idle = the gaps in your first Town Center's queue. It's a minimum: a villager click without 50 food is
+              still in the replay, as if the Town Center got to work. Click villagers only when you can pay, and this
+              number becomes exact.
+            </p>
           </section>
 
           <section className="next-grid" aria-label="Coming in phase 3">
-            <NextCard tag="Next · US-06" title="TC idle time" text="Seconds your Town Centre made nothing, in Dark Age and Feudal." />
+            <NextCard tag="Next · US-07" title="Build order" text="The buildings and techs you started, in order, with times." />
             <NextCard tag="Later · US-08" title="Villagers over time" text="Your villager count each minute against your opponent's." />
-            <NextCard tag="Later · US-07" title="Build order" text="The buildings and techs you started, in order, with times." />
           </section>
         </>
       )}
@@ -108,7 +112,7 @@ const ageNames = [
 /** One sentence per age: who got there first, and by how much. */
 function Takeaways({ me, opponent }: { me: ReplayPlayer; opponent: ReplayPlayer }) {
   if (!me.metrics || !opponent.metrics) return null
-  const lines = ageNames.flatMap(({ label, reached }) => {
+  const ageLines = ageNames.flatMap(({ label, reached }) => {
     const mine = reached(me.metrics!)
     const theirs = reached(opponent.metrics!)
     if (mine != null && theirs != null) {
@@ -120,8 +124,18 @@ function Takeaways({ me, opponent }: { me: ReplayPlayer; opponent: ReplayPlayer 
     if (theirs != null) return [`${opponent.name} reached ${label} at ${clock(theirs)}; you never did.`]
     return []
   })
+  const lines = [...ageLines, ...idleLine(me.metrics)]
   if (lines.length === 0) return null
   return <ul className="takeaways">{lines.map(l => <li key={l}>{l}</li>)}</ul>
+}
+
+/** "Your Town Center stood idle at least 46 s in the Dark Age and 1:07 in Feudal." Nothing when it never stood still. */
+function idleLine(m: PlayerMetrics): string[] {
+  const parts = [
+    m.tcIdleDarkSeconds ? `${duration(m.tcIdleDarkSeconds)} in the Dark Age` : null,
+    m.tcIdleFeudalSeconds ? `${duration(m.tcIdleFeudalSeconds)} in Feudal` : null,
+  ].filter(Boolean)
+  return parts.length === 0 ? [] : [`Your Town Center stood idle at least ${parts.join(' and ')}.`]
 }
 
 type Row = {
@@ -129,8 +143,20 @@ type Row = {
   /** Text for one player's cell. */
   cell: (p: ReplayPlayer) => string
   /** Your value and average, for the "vs your average" columns. */
-  compare?: { value: (m: PlayerMetrics) => number | null; average: (a: MyAverages) => MetricAverage; kind: 'time' | 'count' }
+  compare?: { value: (m: PlayerMetrics) => number | null; average: (a: MyAverages) => MetricAverage; kind: Kind }
 }
+
+/** time = a moment (earlier is better), idle = seconds wasted (less is better), count = more is better. */
+type Kind = 'time' | 'idle' | 'count'
+
+const thresholds: Record<Kind, number> = { time: 30, idle: 15, count: 5 }
+
+const idleCell = (idle: (m: PlayerMetrics) => number | null) =>
+  (p: ReplayPlayer) => {
+    const v = p.metrics ? idle(p.metrics) : null
+    if (v != null) return `at least ${duration(v)}`
+    return p.isAi ? 'not recorded (AI)' : '—'
+  }
 
 const ageCell = (click: (m: PlayerMetrics) => number | null, reached: (m: PlayerMetrics) => number | null) =>
   (p: ReplayPlayer) => {
@@ -160,6 +186,14 @@ const rows: Row[] = [
   {
     label: 'Imperial (click → reached)', cell: ageCell(m => m.imperialClickSeconds, m => m.imperialSeconds),
     compare: { value: m => m.imperialSeconds, average: a => a.imperialSeconds, kind: 'time' },
+  },
+  {
+    label: 'TC idle, Dark Age', cell: idleCell(m => m.tcIdleDarkSeconds),
+    compare: { value: m => m.tcIdleDarkSeconds, average: a => a.tcIdleDarkSeconds, kind: 'idle' },
+  },
+  {
+    label: 'TC idle, Feudal Age', cell: idleCell(m => m.tcIdleFeudalSeconds),
+    compare: { value: m => m.tcIdleFeudalSeconds, average: a => a.tcIdleFeudalSeconds, kind: 'idle' },
   },
   {
     label: 'eAPM', cell: p => (p.metrics?.eapm != null ? String(p.metrics.eapm) : p.isAi ? 'not recorded (AI)' : '—'),
@@ -194,22 +228,25 @@ function ComparisonTable({ players, me, averages }: { players: ReplayPlayer[]; m
   )
 }
 
-/** Your average for the row and how this game compares: blue = better, red = worse (30 s, or 5 eAPM). */
+/** Your average for the row and how this game compares: blue = better, red = worse (30 s, 15 s idle, or 5 eAPM). */
 function VsAverage({ row, me, averages }: { row: Row; me: ReplayPlayer; averages: MyAverages }) {
   const c = row.compare
   const average = c ? c.average(averages).value : null
   const value = c && me.metrics ? c.value(me.metrics) : null
   if (!c || average == null) return <><td className="num muted">—</td><td className="num muted">—</td></>
 
-  const shownAverage = c.kind === 'time' ? clock(average) : String(Math.round(average))
+  const shownAverage = c.kind === 'time' ? clock(average) : c.kind === 'idle' ? duration(average) : String(Math.round(average))
   if (value == null) return <><td className="num">{shownAverage}</td><td className="num muted">—</td></>
 
   const diff = value - average
-  const better = c.kind === 'time' ? -diff : diff
-  const tone = better >= (c.kind === 'time' ? 30 : 5) ? 'better' : better <= -(c.kind === 'time' ? 30 : 5) ? 'worse' : ''
-  const text = c.kind === 'time'
-    ? Math.abs(diff) < 1 ? 'same' : `${duration(diff)} ${diff < 0 ? 'faster' : 'slower'}`
-    : Math.round(diff) === 0 ? 'same' : `${diff > 0 ? '+' : '−'}${Math.round(Math.abs(diff))}`
+  const better = c.kind === 'count' ? diff : -diff
+  const threshold = thresholds[c.kind]
+  const tone = better >= threshold ? 'better' : better <= -threshold ? 'worse' : ''
+  const text =
+    c.kind === 'count' ? (Math.round(diff) === 0 ? 'same' : `${diff > 0 ? '+' : '−'}${Math.round(Math.abs(diff))}`)
+    : Math.abs(diff) < 1 ? 'same'
+    : c.kind === 'time' ? `${duration(diff)} ${diff < 0 ? 'faster' : 'slower'}`
+    : `${duration(diff)} ${diff < 0 ? 'less' : 'more'}`
   return <><td className="num">{shownAverage}</td><td className={`num ${tone}`}>{text}</td></>
 }
 

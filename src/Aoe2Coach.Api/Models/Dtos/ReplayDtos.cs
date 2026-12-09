@@ -15,7 +15,8 @@ public sealed record ReplayCheckDto(
 public sealed record ReplayPlayerDto(
     int Number, string Name, string Civilization, bool IsAi, long? ProfileId, bool? Won, PlayerMetricsDto? Metrics = null);
 
-/// <summary>Whole seconds of game time. Null = didn't happen (age not reached) or not recorded (the AI's clicks).</summary>
+/// <summary>Whole seconds of game time. Null = didn't happen (age not reached) or not recorded (the AI's clicks).
+/// The TC idle times are a lower bound ("at least").</summary>
 public sealed record PlayerMetricsDto(
     int? LoomSeconds,
     int? FeudalClickSeconds,
@@ -24,6 +25,8 @@ public sealed record PlayerMetricsDto(
     int? CastleSeconds,
     int? ImperialClickSeconds,
     int? ImperialSeconds,
+    int? TcIdleDarkSeconds,
+    int? TcIdleFeudalSeconds,
     int? Eapm);
 
 /// <summary>Average over <paramref name="Games"/> games (the ones where the metric happened).</summary>
@@ -37,6 +40,8 @@ public sealed record MyAveragesDto(
     MetricAverageDto FeudalSeconds,
     MetricAverageDto CastleSeconds,
     MetricAverageDto ImperialSeconds,
+    MetricAverageDto TcIdleDarkSeconds,
+    MetricAverageDto TcIdleFeudalSeconds,
     MetricAverageDto Eapm);
 
 /// <summary>Answer of POST /api/replays/metrics/recalculate.</summary>
