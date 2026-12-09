@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CivWinRate } from './api'
+import type { CivWinRate } from '../api'
 
 /**
  * Diverging bar chart: each bar grows left (below 50%) or right (above 50%)

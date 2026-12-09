@@ -25,6 +25,9 @@ cd web; npm run dev                                              # UI  → http:
   implementations of the ports), `DataAccess` (DbContext, DbUp runner, `Scripts/*.sql`, dev seeder).
 - Flow: Endpoint → Manager → Port ← Adapter → SQL Server.
 - `web/`: React + TS (Vite). Its types in `web/src/api.ts` mirror the C# DTOs, so keep them in sync.
+  `App.tsx` = top menu + page switch; `router.ts` = navigation **by hand** (hash URLs `#/games`, `#/games/12`,
+  `#/sample`; links come from `paths`; no router library, decided with the user); `pages/<Name>Page.tsx` one per
+  page; `components/` shared pieces (Tile, AgeTimeline, CivWinRateChart); `format.ts` clock/date/labels.
 
 ## Conventions (decided with the user, keep them)
 - **One folder per endpoint**: `Endpoints/<Feature>/<UseCase>/<UseCase>Endpoint.cs` with an

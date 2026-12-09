@@ -177,6 +177,8 @@ export const api = {
   matches: (playerId?: number, take = 15, signal?: AbortSignal) =>
     get<Match[]>(`/api/matches${qs({ playerId, take })}`, signal),
   replays: (take = 50, signal?: AbortSignal) => get<Replay[]>(`/api/replays${qs({ take })}`, signal),
+  /** One game. Throws an ApiError with status 404 when there is no such id. */
+  replay: (id: number, signal?: AbortSignal) => get<Replay>(`/api/replays/${id}`, signal),
   importReplay,
   myAverages: (signal?: AbortSignal) => get<MyAverages>('/api/replays/my-averages', signal),
   recalculateMetrics,
