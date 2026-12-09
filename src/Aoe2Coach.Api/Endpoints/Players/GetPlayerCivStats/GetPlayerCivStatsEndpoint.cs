@@ -28,9 +28,11 @@ internal static class GetPlayerCivStatsEndpoint
         CancellationToken cancellationToken)
     {
         var winRates = await playerManager.GetCivStatsAsync(playerId, query.MapId, cancellationToken);
+        if (winRates is null)
+            return TypedResults.NotFound();
 
-        return winRates is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(winRates.Select(w => w.ToDto()).ToList());
+        var winRateDtos = winRates.Select(w => w.ToDto()).ToList();
+
+        return TypedResults.Ok(winRateDtos);
     }
 }

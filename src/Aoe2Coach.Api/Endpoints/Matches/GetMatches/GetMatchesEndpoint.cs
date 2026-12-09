@@ -31,7 +31,8 @@ internal static class GetMatchesEndpoint
         CancellationToken cancellationToken)
     {
         var matches = await matchManager.GetLatestAsync(query.PlayerId, query.MapId, query.Take, cancellationToken);
+        var matchDtos = matches.Select(m => m.ToDto()).ToList();
 
-        return TypedResults.Ok(matches.Select(m => m.ToDto()).ToList());
+        return TypedResults.Ok(matchDtos);
     }
 }

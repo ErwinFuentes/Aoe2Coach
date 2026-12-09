@@ -29,7 +29,8 @@ internal static class GetCivWinRatesEndpoint
         var filter = new StatsFilter(query.MapId, query.PlayerId);
 
         var winRates = await statsManager.GetCivWinRatesAsync(filter, cancellationToken);
+        var winRateDtos = winRates.Select(w => w.ToDto()).ToList();
 
-        return TypedResults.Ok(winRates.Select(w => w.ToDto()).ToList());
+        return TypedResults.Ok(winRateDtos);
     }
 }

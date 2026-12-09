@@ -24,9 +24,11 @@ internal static class GetMatchByIdEndpoint
         CancellationToken cancellationToken)
     {
         var match = await matchManager.GetByIdAsync(matchId, cancellationToken);
+        if (match is null)
+            return TypedResults.NotFound();
 
-        return match is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(match.ToDto());
+        var matchDto = match.ToDto();
+
+        return TypedResults.Ok(matchDto);
     }
 }

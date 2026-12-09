@@ -35,7 +35,8 @@ internal static class CheckReplayEndpoint
 
         await using var stream = file.OpenReadStream();
         var check = await replayManager.CheckAsync(stream, cancellationToken);
+        var checkDto = check.ToDto();
 
-        return TypedResults.Ok(check.ToDto());
+        return TypedResults.Ok(checkDto);
     }
 }

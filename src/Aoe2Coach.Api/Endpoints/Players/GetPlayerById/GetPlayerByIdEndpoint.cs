@@ -1,6 +1,7 @@
 using Aoe2Coach.Api.Mappings;
 using Aoe2Coach.Api.Models.Dtos;
 using Aoe2Coach.Core.Managers;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Aoe2Coach.Api.Endpoints.Players.GetPlayerById;
 
@@ -24,9 +25,11 @@ internal static class GetPlayerByIdEndpoint
         CancellationToken cancellationToken)
     {
         var player = await playerManager.GetByIdAsync(playerId, cancellationToken);
+        if (player is null)
+            return TypedResults.NotFound();
 
-        return player is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(player.ToDto());
+        var playerDto = player.ToDto();
+
+        return TypedResults.Ok(playerDto);
     }
 }

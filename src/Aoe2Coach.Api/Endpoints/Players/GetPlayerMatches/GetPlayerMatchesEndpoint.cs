@@ -30,9 +30,11 @@ internal static class GetPlayerMatchesEndpoint
         CancellationToken cancellationToken)
     {
         var matches = await playerManager.GetMatchesAsync(playerId, query.Take, cancellationToken);
+        if (matches is null)
+            return TypedResults.NotFound();
 
-        return matches is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(matches.Select(m => m.ToDto()).ToList());
+        var matchDtos = matches.Select(m => m.ToDto()).ToList();
+
+        return TypedResults.Ok(matchDtos);
     }
 }

@@ -30,7 +30,8 @@ internal static class GetReplaysEndpoint
         CancellationToken cancellationToken)
     {
         var replays = await replayManager.GetLatestAsync(query.Take, cancellationToken);
+        var replayDtos = replays.Select(r => r.ToDto()).ToList();
 
-        return TypedResults.Ok(replays.Select(r => r.ToDto()).ToList());
+        return TypedResults.Ok(replayDtos);
     }
 }
