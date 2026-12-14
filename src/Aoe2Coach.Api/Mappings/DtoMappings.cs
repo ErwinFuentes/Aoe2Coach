@@ -103,6 +103,8 @@ public static class DtoMappings
         m.CastleSeconds,
         m.ImperialClickSeconds,
         m.ImperialSeconds,
+        m.TcIdleDarkSeconds,
+        m.TcIdleFeudalSeconds,
         m.Eapm);
 
     public static MyAveragesDto ToDto(this MetricAverages a, long profileId) => new(
@@ -112,6 +114,8 @@ public static class DtoMappings
         a.Feudal.ToDto(),
         a.Castle.ToDto(),
         a.Imperial.ToDto(),
+        a.TcIdleDark.ToDto(),
+        a.TcIdleFeudal.ToDto(),
         a.Eapm.ToDto());
 
     public static MetricAverageDto ToDto(this MetricAverage a) => new(a.Value, a.Games);

@@ -58,7 +58,8 @@ export interface ReplayPlayer {
   metrics: PlayerMetrics | null
 }
 
-/** Whole seconds of game time. null = didn't happen (age not reached) or not recorded (the AI's clicks). */
+/** Whole seconds of game time. null = didn't happen (age not reached) or not recorded (the AI's clicks).
+ *  The TC idle times are a minimum ("at least"): refused clicks look like work in the replay. */
 export interface PlayerMetrics {
   loomSeconds: number | null
   feudalClickSeconds: number | null
@@ -67,6 +68,8 @@ export interface PlayerMetrics {
   castleSeconds: number | null
   imperialClickSeconds: number | null
   imperialSeconds: number | null
+  tcIdleDarkSeconds: number | null
+  tcIdleFeudalSeconds: number | null
   eapm: number | null
 }
 
@@ -81,6 +84,8 @@ export interface MyAverages {
   feudalSeconds: MetricAverage
   castleSeconds: MetricAverage
   imperialSeconds: MetricAverage
+  tcIdleDarkSeconds: MetricAverage
+  tcIdleFeudalSeconds: MetricAverage
   eapm: MetricAverage
 }
 

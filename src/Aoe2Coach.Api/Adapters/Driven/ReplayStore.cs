@@ -80,10 +80,11 @@ public class ReplayStore(AppDbContext db) : IReplayStore
         db.ChangeTracker.Clear();
     }
 
-    public async Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(
+        long profileId, int minimumGameSeconds, CancellationToken cancellationToken) =>
         await db.Replays
             .AsNoTracking()
-            .Where(r => r.Status == ReplayStatus.Imported)
+            .Where(r => r.Status == ReplayStatus.Imported && r.DurationSeconds >= minimumGameSeconds)
             .SelectMany(r => r.Participants)
             .Where(p => p.ProfileId == profileId && p.Metrics != null)
             .Select(p => p.Metrics!)

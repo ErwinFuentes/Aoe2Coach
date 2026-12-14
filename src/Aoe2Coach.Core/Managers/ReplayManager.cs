@@ -129,8 +129,14 @@ public class ReplayManager(
         return new MetricsRecalculation(version, updated, imported - outdated.Count, missingFile, unreadable);
     }
 
+    /// <summary>
+    /// Games shorter than this are left out of the averages: a game resigned in the first minutes (a bad start,
+    /// a restart) says nothing about how you play, and its few seconds of TC idle would pull the average.
+    /// </summary>
+    public const int MinimumGameSecondsForAverages = 5 * 60;
+
     public async Task<MetricAverages> GetAveragesAsync(long profileId, CancellationToken cancellationToken) =>
-        Averages(await replayStore.GetMetricsByProfileAsync(profileId, cancellationToken));
+        Averages(await replayStore.GetMetricsByProfileAsync(profileId, MinimumGameSecondsForAverages, cancellationToken));
 
     /// <summary>Each metric averaged over the games where it happened, so a game without Imperial doesn't count as 0.</summary>
     public static MetricAverages Averages(IReadOnlyList<ParticipantMetrics> games)
@@ -141,6 +147,8 @@ public class ReplayManager(
             Average(m => m.FeudalSeconds),
             Average(m => m.CastleSeconds),
             Average(m => m.ImperialSeconds),
+            Average(m => m.TcIdleDarkSeconds),
+            Average(m => m.TcIdleFeudalSeconds),
             Average(m => m.Eapm));
 
         MetricAverage Average(Func<ParticipantMetrics, int?> metric)

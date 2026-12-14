@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, describeError, type MetricAverage, type MyAverages, type PlayerMetrics, type Replay, type ReplayImport } from '../api'
 import { Tile } from '../components/Tile'
-import { clock, describeGame, formatDate, gameType, playerLabel, sides } from '../format'
+import { clock, describeGame, duration, formatDate, gameType, playerLabel, sides } from '../format'
 import { navigate, paths, usePageTitle } from '../router'
 
 /** One line per uploaded file: what the API answered, or why the upload failed. */
@@ -139,11 +139,14 @@ function AverageTiles({ averages: a }: { averages: MyAverages }) {
   const note = (avg: MetricAverage) =>
     avg.games === 0 ? 'not in any game yet' : `average of ${avg.games} ${avg.games === 1 ? 'game' : 'games'}`
   const time = (avg: MetricAverage) => (avg.value == null ? '—' : clock(avg.value))
+  const idle = (avg: MetricAverage) => (avg.value == null ? '—' : duration(avg.value))
   return (
     <section className="tiles" aria-label="Your averages">
       <Tile label="Feudal reached" value={time(a.feudalSeconds)} note={note(a.feudalSeconds)} />
       <Tile label="Castle reached" value={time(a.castleSeconds)} note={note(a.castleSeconds)} />
       <Tile label="Loom" value={time(a.loomSeconds)} note={note(a.loomSeconds)} />
+      <Tile label="TC idle · Dark Age" value={idle(a.tcIdleDarkSeconds)} note={`at least · ${note(a.tcIdleDarkSeconds)}`} />
+      <Tile label="TC idle · Feudal" value={idle(a.tcIdleFeudalSeconds)} note={`at least · ${note(a.tcIdleFeudalSeconds)}`} />
       <Tile label="eAPM" value={a.eapm.value == null ? '—' : Math.round(a.eapm.value)} note={note(a.eapm)} />
     </section>
   )
@@ -196,6 +199,8 @@ function UploadLine({ result }: { result: UploadResult }) {
 /** Which way is "better" for a metric, and how big a difference is worth a colour. */
 type MetricColumn = {
   label: string
+  /** Tooltip of the column header. */
+  title: string
   value: (m: PlayerMetrics) => number | null
   click?: (m: PlayerMetrics) => number | null
   average: (a: MyAverages) => MetricAverage
@@ -205,9 +210,11 @@ type MetricColumn = {
 }
 
 const metricColumns: MetricColumn[] = [
-  { label: 'Feudal', value: m => m.feudalSeconds, click: m => m.feudalClickSeconds, average: a => a.feudalSeconds, format: clock, lowerIsBetter: true, threshold: 30 },
-  { label: 'Castle', value: m => m.castleSeconds, click: m => m.castleClickSeconds, average: a => a.castleSeconds, format: clock, lowerIsBetter: true, threshold: 30 },
-  { label: 'eAPM', value: m => m.eapm, average: a => a.eapm, format: v => Math.round(v).toString(), lowerIsBetter: false, threshold: 5 },
+  { label: 'Feudal', title: 'When you reached Feudal Age', value: m => m.feudalSeconds, click: m => m.feudalClickSeconds, average: a => a.feudalSeconds, format: clock, lowerIsBetter: true, threshold: 30 },
+  { label: 'Castle', title: 'When you reached Castle Age', value: m => m.castleSeconds, click: m => m.castleClickSeconds, average: a => a.castleSeconds, format: clock, lowerIsBetter: true, threshold: 30 },
+  { label: 'Idle Dark', title: 'Town Center idle in the Dark Age (at least)', value: m => m.tcIdleDarkSeconds, average: a => a.tcIdleDarkSeconds, format: duration, lowerIsBetter: true, threshold: 15 },
+  { label: 'Idle Feudal', title: 'Town Center idle in the Feudal Age (at least)', value: m => m.tcIdleFeudalSeconds, average: a => a.tcIdleFeudalSeconds, format: duration, lowerIsBetter: true, threshold: 15 },
+  { label: 'eAPM', title: 'Effective actions per minute', value: m => m.eapm, average: a => a.eapm, format: v => Math.round(v).toString(), lowerIsBetter: false, threshold: 5 },
 ]
 
 function GamesTable({ games, me, averages }: { games: Replay[]; me?: number; averages?: MyAverages }) {
@@ -217,7 +224,7 @@ function GamesTable({ games, me, averages }: { games: Replay[]; me?: number; ave
         <thead>
           <tr>
             <th>Played</th><th>Result</th><th>Opponent</th><th>Map</th>
-            {metricColumns.map(c => <th key={c.label} className="num" title="Your time in this game">{c.label}</th>)}
+            {metricColumns.map(c => <th key={c.label} className="num" title={c.title}>{c.label}</th>)}
             <th><span className="visually-hidden">Open</span></th>
           </tr>
         </thead>

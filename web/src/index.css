@@ -219,3 +219,4 @@ th.row-head { color: var(--ink); font-weight: 500; border-bottom: 1px solid var(
 .next-card { border: 2px dashed var(--axis); border-radius: 12px; padding: 16px; }
 .next-tag { font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .next-title { font-weight: 600; font-size: 16px; margin: 6px 0 4px; }
+.small { font-size: 0.85rem; margin: 12px 0 0; }

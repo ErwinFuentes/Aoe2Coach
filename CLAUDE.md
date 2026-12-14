@@ -61,10 +61,10 @@ cd web; npm run dev                                              # UI  → http:
 - EF Core must stay on **10.x** (11.x requires net11).
 - `nuget.config` clears sources because the machine has an extra global "github" source (NU1507).
 
-## Status / next ideas (last updated 2026-12-08)
+## Status / next ideas (last updated 2026-12-09)
 Done: MVP skeleton, refactor to Core + Api, IResult endpoints, all endpoints verified (200/404/400),
 frontend working against the refactored API.
-- Git: `[001]`, `[002]` (PR #1), `[003]` (PR #2) and `[004]` (phase 3 slice 1) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
+- Git: `[001]`, `[002]` (PR #1), `[003]` (PR #2) `[004]` (phase 3 slice 1), `[005]` (handler refactor) and `[006]` (UI pages) are on `main`, pushed to GitHub (ErwinFuentes/Aoe2Coach, public).
   Commit only when the user asks; the user pushes and opens PRs. Branch first, never commit on `main`.
 - Phase 0 done (2026-12-02): `.claude/settings.json`, UTC `DateTime` converter, low-sample civs ranked last
   (`CivWinRate.IsLowSample`, < 10 games), React fetch race fixed (AbortController), seeder fixes,
@@ -94,8 +94,16 @@ frontend working against the refactored API.
   changes**, then `POST /api/replays/metrics/recalculate` (re-parses stored raw files; idempotent).
   `GET /api/replays/my-averages` (who "me" is = `Coach:ProfileId`; averages per metric only over games where it
   happened, computed in Core). UI: metric columns in "My games", blue/red vs your average. 45 tests.
-  Next slices: US-06 TC idle (simulate the villager queue per TC from `Queue`/`Unqueue` inputs, 25 s/villager;
-  the AI's queue commands are not recorded), US-08 villager count, US-07 build order.
+- Phase 3 slice 2 (2026-12-09, branch `feature/tc-idle-time`) = US-06 TC idle. Spike finding: the replay records
+  **clicks, not what the game did**; a villager click without food is recorded although the game refused it, so exact
+  idle time is impossible from the file. Decided with the user: a **lower bound** ("at least"). Parser `townCenter` =
+  villager/tech clicks on each player's first TC (the building of the first villager click). Core
+  `Metrics/TownCenterIdle` simulates the queue (villager 25 s, Loom 25, Town Watch 25, Wheelbarrow 75) and, at the
+  Feudal/Castle research start (reached − 130 s / − 160 s, civ bonuses not modelled), drops ghost items queued before
+  the age click. Dark = 0 → Feudal reached, Feudal = → Castle reached or game end. `0005_tc_idle.sql`, metrics
+  `Version` 2. Averages leave out games shorter than 5 min (`ReplayManager.MinimumGameSecondsForAverages`).
+  13 real games imported (12 vs AI + Cliffbound). Spike scripts `tools/replay-spike/tc_queue.py`, `tc_idle_proto.py`.
+  Next: US-07 build order; US-08 villager count needs a rethink (unit creation isn't recorded either).
 - Study guide for the user: `C:\Work\FAE\Repos\study\claude-ai-study-guide.md` (section 17 = learning
   path tied to this project).
 

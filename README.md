@@ -95,7 +95,7 @@ You can also call the endpoints from VS / VS Code / Rider with `src/Aoe2Coach.Ap
 | POST | `/api/replays` | Upload a `.aoe2record` (multipart, field `file`): 201 imported, 200 already imported, 422 rejected (kept in the import log), 400 bad upload |
 | GET | `/api/replays?take=` | Your games and rejected uploads, newest game first (`take` 1-200, default 50) |
 | GET | `/api/replays/{id}` | One uploaded replay with each player's metrics (404 if missing) |
-| GET | `/api/replays/my-averages` | Your average Loom / Feudal / Castle / Imperial times and eAPM (`Coach:ProfileId` in appsettings) |
+| GET | `/api/replays/my-averages` | Your average Loom / Feudal / Castle / Imperial times, TC idle and eAPM over games of 5+ min (`Coach:ProfileId` in appsettings) |
 | POST | `/api/replays/metrics/recalculate` | Recalculate metrics from the stored raw files for games that are missing them or are outdated |
 | POST | `/api/replays/check` | Check a replay without storing it |
 

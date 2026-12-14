@@ -296,6 +296,33 @@ public class ReplayManagerTests
         Assert.Equal(new MetricAverage(55.3, 3), averages.Eapm);
     }
 
+    [Fact]
+    public async Task Averages_leave_out_games_resigned_in_the_first_minutes()
+    {
+        var store = new FakeReplayStore();
+        Game(durationSeconds: 1500, darkIdle: 10);
+        Game(durationSeconds: 240, darkIdle: 91); // resigned at 4:00
+        Game(durationSeconds: null, darkIdle: 50); // length unknown: not counted either
+
+        var averages = await Manager(new FakeReplayParser(ReplayParseResult.Failed("unused")), store)
+            .GetAveragesAsync(2306987, CancellationToken.None);
+
+        Assert.Equal(1, averages.Games);
+        Assert.Equal(new MetricAverage(10, 1), averages.TcIdleDark);
+
+        void Game(int? durationSeconds, int darkIdle) =>
+            store.AddAsync(new Replay
+            {
+                FileHash = Guid.NewGuid().ToString("N"),
+                Status = ReplayStatus.Imported,
+                DurationSeconds = durationSeconds,
+                Participants =
+                [
+                    new ReplayParticipant { Number = 1, Name = "Niwer", ProfileId = 2306987, Metrics = new() { TcIdleDarkSeconds = darkIdle } },
+                ],
+            }, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
     private static Replay StoredGame(FakeReplayStore store, FakeReplayFileStore files, string hash, int? metricsVersion)
     {
         var replay = new Replay

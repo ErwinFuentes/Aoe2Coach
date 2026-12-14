@@ -31,6 +31,6 @@ public interface IReplayStore
     /// <summary>Replaces the replay's metrics and sets its MetricsVersion, in one transaction.</summary>
     Task SaveMetricsAsync(int replayId, int version, IReadOnlyList<ParticipantMetrics> metrics, CancellationToken cancellationToken);
 
-    /// <summary>The metrics of this profile id in every imported game that has them.</summary>
-    Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, CancellationToken cancellationToken);
+    /// <summary>The metrics of this profile id in every imported game that has them and lasted at least <paramref name="minimumGameSeconds"/>.</summary>
+    Task<IReadOnlyList<ParticipantMetrics>> GetMetricsByProfileAsync(long profileId, int minimumGameSeconds, CancellationToken cancellationToken);
 }

@@ -138,14 +138,14 @@ public sealed class PythonReplayParser(IOptions<ReplayParserOptions> options, IL
         bool Ok, string? Error, int? GameBuild, double? SaveVersion,
         string? Map, int? DurationSeconds, List<ParserPlayer>? Players, bool Campaign,
         DateTime? PlayedAtUtc, string? GameId, bool? Rated,
-        List<AgeUp>? AgeUps, List<ResearchClick>? Research)
+        List<AgeUp>? AgeUps, List<ResearchClick>? Research, List<TownCenterClick>? TownCenter)
     {
         public ReplayParseResult ToResult() => Ok
             ? new ReplayParseResult(
                 Parsed: true, Error: null, GameBuild, SaveVersion, Map, DurationSeconds,
                 (Players ?? []).Select(p => new ReplayPlayer(p.Number, p.Name, p.Civilization, p.IsAi, p.ProfileId, p.Won, p.Eapm)).ToList(),
                 PlayedAtUtc: PlayedAtUtc, GameId: GameId, Rated: Rated,
-                AgeUps: AgeUps ?? [], Research: Research ?? [])
+                AgeUps: AgeUps ?? [], Research: Research ?? [], TownCenter: TownCenter ?? [])
             : ReplayParseResult.Failed(Error ?? "Unknown error.", GameBuild, SaveVersion, Campaign);
     }
 

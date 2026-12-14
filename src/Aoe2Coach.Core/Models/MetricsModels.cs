@@ -11,6 +11,8 @@ public sealed record MetricAverages(
     MetricAverage Feudal,
     MetricAverage Castle,
     MetricAverage Imperial,
+    MetricAverage TcIdleDark,
+    MetricAverage TcIdleFeudal,
     MetricAverage Eapm);
 
 /// <summary>What POST /api/replays/metrics/recalculate did.</summary>
